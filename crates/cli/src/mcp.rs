@@ -1,0 +1,63 @@
+use std::{env, path::PathBuf, time::Duration};
+
+use anyhow::{Context, Result};
+use api2sdk_mcp::{Options, Target, ToolMode};
+use clap::ValueEnum;
+
+/// The variable that holds the credential. It is not an argument because other
+/// programs can read the arguments of a process.
+const TOKEN: &str = "API2SDK_TOKEN";
+
+#[derive(clap::Args)]
+pub struct Args {
+    /// The OpenAPI document, in JSON or YAML
+    document: PathBuf,
+    /// The address of the API, when it is not the one in the document
+    #[arg(long)]
+    base_url: Option<String>,
+    /// One tool per operation, or three tools to search among many
+    #[arg(long, value_enum, default_value = "auto")]
+    tools: Mode,
+    /// Offer also the operations that create, change or delete
+    #[arg(long)]
+    allow_write: bool,
+    /// Offer only the operations with this tag (repeat it for more)
+    #[arg(long, value_name = "TAG")]
+    only: Vec<String>,
+    /// Let a path value contain slashes, as in `src/main.rs`
+    #[arg(long)]
+    allow_path_slashes: bool,
+    /// Seconds to wait for each answer
+    #[arg(long, default_value_t = 60)]
+    timeout: u64,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Mode {
+    Auto,
+    All,
+    Search,
+}
+
+pub fn run(args: Args) -> Result<()> {
+    let api = crate::read(&args.document)?;
+    let base = args.base_url.or_else(|| api.base_url.clone());
+    let base = base.context("the document has no server address: pass --base-url")?;
+    let secret = env::var(TOKEN).ok().filter(|secret| !secret.is_empty());
+    let target = Target::new(&base, api.auth.clone(), secret, Duration::from_secs(args.timeout))?;
+    if target.is_exposed() {
+        eprintln!("warning: {TOKEN} travels without encryption to {base}");
+    }
+    let options = Options {
+        mode: match args.tools {
+            Mode::Auto => ToolMode::Auto,
+            Mode::All => ToolMode::All,
+            Mode::Search => ToolMode::Search,
+        },
+        allow_write: args.allow_write,
+        only: args.only,
+        allow_path_slashes: args.allow_path_slashes,
+    };
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(api2sdk_mcp::serve(api, target, &options))
+}

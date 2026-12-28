@@ -1,0 +1,22 @@
+[package]
+name = "api2sdk"
+description = "Turn any OpenAPI file into a Python SDK or an MCP server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+api2sdk-spec.workspace = true
+api2sdk-mcp.workspace = true
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }
+
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

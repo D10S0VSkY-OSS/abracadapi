@@ -1,0 +1,87 @@
+openapi: 3.1.0
+info: { title: Shop, version: "1.0" }
+servers: [{ url: "https://{region}.shop.test/v1/", variables: { region: { default: eu } } }]
+security: [{ key: [] }]
+components:
+  securitySchemes:
+    key: { type: apiKey, in: header, name: X-Key }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+  schemas:
+    Kind: { type: string, enum: [toy, food] }
+    Item:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind: { $ref: "#/components/schemas/Kind" }
+        price: { type: [number, "null"] }
+        "class": { type: string, description: A name that Python reserves }
+        parent: { $ref: "#/components/schemas/Item" }
+        created_at: { type: string, format: date-time }
+    NewItem:
+      type: object
+      required: [kind]
+      properties:
+        kind: { $ref: "#/components/schemas/Kind" }
+        price: { type: [number, "null"] }
+        "class": { type: string }
+        parts: { type: array, items: { $ref: "#/components/schemas/NewItem" } }
+paths:
+  /items:
+    get:
+      operationId: items/list
+      tags: [items]
+      summary: List items
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: kinds, in: query, explode: false, schema: { type: array, items: { $ref: "#/components/schemas/Kind" } } }
+        - { name: filter, in: query, style: deepObject, schema: { type: object, properties: { min: { type: integer } } } }
+      responses:
+        200: { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Item" } } } } }
+    post:
+      operationId: items/create
+      tags: [items]
+      summary: Create an item
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewItem" } } } }
+      responses:
+        "201": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
+  /items/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      operationId: items/get
+      tags: [items]
+      summary: Get an item
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Item" } } } }
+    delete:
+      operationId: items/delete
+      tags: [items]
+      summary: Delete an item
+      responses: { "204": { description: gone } }
+  /items/{id}/photo:
+    post:
+      operationId: items/upload-photo
+      tags: [items]
+      summary: Upload a photo
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, note: { type: string } } }
+      responses: { "204": { description: ok } }
+  /search:
+    get:
+      summary: Search the whole shop
+      parameters: [{ name: q, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /chat:
+    post:
+      operationId: chat/ask
+      tags: [chat]
+      summary: Ask the assistant
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } } }
+      responses:
+        "200": { description: ok, content: { text/event-stream: { schema: { type: object, properties: { word: { type: string } } } } } }

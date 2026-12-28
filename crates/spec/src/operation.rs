@@ -1,0 +1,96 @@
+use anyhow::{Context, Result};
+use serde_json::Value;
+
+use crate::{Body, Document, Parameter, Reply, parameter::text};
+
+const METHODS: [&str; 7] = ["get", "head", "post", "put", "patch", "delete", "options"];
+
+#[derive(Debug, Clone)]
+pub struct Operation {
+    /// `operationId`, or one made from the method and the path.
+    pub id: String,
+    pub method: String,
+    pub path: String,
+    pub summary: String,
+    pub description: String,
+    pub tags: Vec<String>,
+    pub deprecated: bool,
+    /// `security: []`: the operation needs no credential.
+    pub public: bool,
+    pub parameters: Vec<Parameter>,
+    pub body: Option<Body>,
+    pub reply: Reply,
+}
+
+impl Operation {
+    /// Whether calling it changes nothing.
+    pub fn is_read_only(&self) -> bool {
+        matches!(self.method.as_str(), "GET" | "HEAD")
+    }
+
+    /// Reads every operation; the ones that cannot be used become warnings.
+    pub(crate) fn read_all(doc: &Document, warnings: &mut Vec<String>) -> Vec<Self> {
+        let paths = doc.root().get("paths").and_then(Value::as_object);
+        let mut found = Vec::new();
+        for (path, item) in paths.into_iter().flatten() {
+            let item = match doc.resolve(item) {
+                Ok(item) => item,
+                Err(error) => {
+                    warnings.push(format!("{path} was left out: {error:#}"));
+                    continue;
+                }
+            };
+            for method in METHODS {
+                let Some(operation) = item.get(method) else { continue };
+                match Self::read(doc, method, path, item, operation) {
+                    Ok(operation) => found.push(operation),
+                    Err(error) => warnings.push(format!("{method} {path} was left out: {error:#}")),
+                }
+            }
+        }
+        found
+    }
+
+    fn read(doc: &Document, method: &str, path: &str, item: &Value, op: &Value) -> Result<Self> {
+        let id = text(op, "operationId");
+        let tags = op.get("tags").and_then(Value::as_array).into_iter().flatten();
+        Ok(Self {
+            id: if id.is_empty() { id_from_path(method, path) } else { id },
+            method: method.to_ascii_uppercase(),
+            path: path.to_owned(),
+            summary: text(op, "summary"),
+            description: text(op, "description"),
+            tags: tags.filter_map(Value::as_str).map(str::to_owned).collect(),
+            deprecated: op.get("deprecated").and_then(Value::as_bool).unwrap_or(false),
+            public: op.get("security").and_then(Value::as_array).is_some_and(Vec::is_empty),
+            parameters: parameters(doc, item, op)?,
+            body: Body::read(doc, op).context("request body")?,
+            reply: Reply::read(doc, op).context("responses")?,
+        })
+    }
+}
+
+/// The parameters of the path, replaced by those of the operation when they match.
+fn parameters(doc: &Document, item: &Value, operation: &Value) -> Result<Vec<Parameter>> {
+    let mut found: Vec<Parameter> = Vec::new();
+    let sources = [item, operation].into_iter().filter_map(|holder| holder.get("parameters"));
+    for value in sources.filter_map(Value::as_array).flatten() {
+        let Some(new) = Parameter::read(doc, value)? else { continue };
+        let same = |old: &Parameter| old.name == new.name && old.location == new.location;
+        match found.iter_mut().find(|old| same(old)) {
+            Some(old) => *old = new,
+            None => found.push(new),
+        }
+    }
+    Ok(found)
+}
+
+fn id_from_path(method: &str, path: &str) -> String {
+    let words = path.split(|c: char| !c.is_ascii_alphanumeric()).filter(|word| !word.is_empty());
+    let mut id = method.to_owned();
+    words.for_each(|word| {
+        id.push('_');
+        id.push_str(word);
+    });
+    id
+}
