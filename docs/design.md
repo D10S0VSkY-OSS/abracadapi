@@ -1,11 +1,11 @@
-# kibo-openapi: design
+# api2sdk: design
 
 One Rust binary that turns an OpenAPI file into a Python SDK or a running MCP server.
 Status: proposed.
 
 ```bash
-uvx kibo-openapi sdk openapi.json --out my_api
-uvx kibo-openapi mcp openapi.json
+uvx api2sdk build openapi.json --out my_api
+uvx api2sdk mcp openapi.json
 ```
 
 ## Why
@@ -14,6 +14,8 @@ uvx kibo-openapi mcp openapi.json
 - FastMCP serves small APIs well. With Stripe's specification (612 operations) it takes 32 s to
   start, 11–14 s per search, and the full tool list weighs 404 MB.
 - `openapi-python-client` stops with an error on both the Stripe and GitHub specifications.
+- Cloudflare's Forge 0.5.1, also in Rust, answers in about 0.13 s but refuses both specifications,
+  has no Python output, and writes MCP tool definitions rather than a running server.
 
 ## Goals, measured on the Stripe and GitHub specifications
 
@@ -38,6 +40,9 @@ importing the generator as a Python module, OAuth login flows. No telemetry, eve
 3. FastMCP for MCP and Rust only for the SDK. Less code, but slow with large APIs and two
    implementations of the same reading rules. Rejected by the project owner: everything in Rust.
 
+4. A Python plugin for Forge. Its reader rejects the two specifications this project has to
+   support, and the plugin would follow a project that is still changing quickly.
+
 ## Parts
 
 ```
@@ -45,7 +50,7 @@ crates/
   spec/   reads OpenAPI 3.0 and 3.1 (JSON, YAML) into operations and types
   sdk/    writes Python from those operations and types
   mcp/    serves them
-  cli/    the binary: `sdk` and `mcp`
+  cli/    the binary: `build` and `mcp`
 ```
 
 `sdk` and `mcp` depend on `spec` and never on each other.
@@ -66,7 +71,7 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 - Sync and async clients, typed errors, timeouts, uploads and server-sent events.
 - Retries only where repeating is safe: GET, HEAD, PUT, DELETE, or an idempotency key.
 - Groups come from tags, or from the path when there are none; methods from `operationId`.
-- Pages follow the `Link` header. Cursor pagination is declared in `kibo-openapi.toml`, which can
+- Pages follow the `Link` header. Cursor pagination is declared in `api2sdk.toml`, which can
   also rename groups and methods.
 - `--out` must be empty or a folder this tool generated before; anything else is refused.
 
@@ -95,6 +100,11 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 - Wheels for Linux (x86-64, ARM), macOS (Intel, Apple) and Windows, published to PyPI with trusted
   publishing from a tag. The same binaries are attached to the GitHub release.
 - `kibo_fwk` gains the `openapi` extra; `kibo sdk` and `kibo mcp` run this binary.
+
+## Licence
+
+`MIT OR Apache-2.0`, like uv. Generated code belongs to whoever generates it and carries no licence
+of ours.
 
 ## Order
 
