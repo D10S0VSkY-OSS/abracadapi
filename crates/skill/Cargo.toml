@@ -1,0 +1,16 @@
+[package]
+name = "api2sdk-skill"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+api2sdk-spec.workspace = true
+
+[lints]
+workspace = true

@@ -166,10 +166,12 @@ def _content(call: Call, headers: dict[str, str]) -> dict[str, Any]:
     if call.kind == "json":
         return {"json": to_jsonable_python(call.body, by_alias=True)}
     if call.kind == "multipart":
-        fields, files = values.parts(call.body)
+        # Some documents describe only the file, without the name of its field.
+        body = call.body if isinstance(call.body, Mapping) else {"file": call.body}
+        fields, files = values.parts(body)
         # Without a file, httpx would send the fields as a plain form.
         return {"files": [(name, (None, value)) for name, value in fields] + files}
     headers["content-type"] = call.content_type
-    if call.kind == "form":
+    if call.kind == "form" and not isinstance(call.body, (str, bytes)):
         return {"content": str(urlencode(values.form(call.body)))}
     return {"content": call.body}

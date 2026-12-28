@@ -1,12 +1,8 @@
 //! What makes the output a project: `pyproject.toml` and `README.md`.
 
-use api2sdk_spec::Api;
+use api2sdk_spec::{Api, summary};
 
-use crate::{
-    client::Client,
-    resource::Resource,
-    text::{string, summary},
-};
+use crate::{client::Client, resource::Resource, text::string};
 
 pub fn files(
     api: &Api,

@@ -4,7 +4,6 @@ mod arguments;
 mod catalog;
 mod encode;
 mod http;
-mod outline;
 mod request;
 mod schema;
 mod search;

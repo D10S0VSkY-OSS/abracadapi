@@ -28,6 +28,12 @@ impl Operation {
         matches!(self.method.as_str(), "GET" | "HEAD")
     }
 
+    /// The part of the API it belongs to: its first tag, or the start of its path.
+    pub fn area(&self) -> &str {
+        let tag = self.tags.first().map(String::as_str);
+        tag.or_else(|| fixed_parts(&self.path).first().copied()).unwrap_or("api")
+    }
+
     /// Reads every operation; the ones that cannot be used become warnings.
     pub(crate) fn read_all(doc: &Document, warnings: &mut Vec<String>) -> Vec<Self> {
         let paths = doc.root().get("paths").and_then(Value::as_object);
@@ -98,4 +104,16 @@ fn id_from_path(method: &str, path: &str) -> String {
         id.push_str(word);
     });
     id
+}
+
+/// The fixed parts of a path, without `api` and the version.
+pub fn fixed_parts(path: &str) -> Vec<&str> {
+    let parts = path.split('/').filter(|part| !part.is_empty() && !part.contains('{'));
+    parts.skip_while(|part| *part == "api" || is_version(part)).collect()
+}
+
+/// `v1`, `v2.1`
+pub fn is_version(part: &str) -> bool {
+    let number = part.strip_prefix('v').unwrap_or_default();
+    number.starts_with(|c: char| c.is_ascii_digit())
 }

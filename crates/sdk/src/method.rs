@@ -2,13 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use api2sdk_spec::{Body, BodyKind, Location, Operation, ReplyKind, Style, Type};
+use api2sdk_spec::{Body, BodyKind, Location, Operation, ReplyKind, Style, Type, summary};
 
 use crate::{
     classes::Classes,
     names::{Scope, pascal, snake},
     naming::Named,
-    text::{docstring, string, summary, wrap},
+    text::{docstring, string, wrap},
 };
 
 pub struct Method<'a> {

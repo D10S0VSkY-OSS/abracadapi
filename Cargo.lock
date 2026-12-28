@@ -97,6 +97,7 @@ dependencies = [
  "anyhow",
  "api2sdk-mcp",
  "api2sdk-sdk",
+ "api2sdk-skill",
  "api2sdk-spec",
  "clap",
  "serde_json",
@@ -117,6 +118,15 @@ dependencies = [
 
 [[package]]
 name = "api2sdk-sdk"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "api2sdk-spec",
+ "serde_json",
+]
+
+[[package]]
+name = "api2sdk-skill"
 version = "0.1.0"
 dependencies = [
  "anyhow",

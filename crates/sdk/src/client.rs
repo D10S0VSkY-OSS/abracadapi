@@ -1,12 +1,12 @@
 //! `client.py` and `__init__.py`.
 
-use api2sdk_spec::{Api, Auth};
+use api2sdk_spec::{Api, Auth, summary};
 
 use crate::{
     imports::import,
-    names::pascal,
+    names::{Scope, pascal},
     resource::Resource,
-    text::{docstring, string, summary},
+    text::{docstring, string},
 };
 
 pub struct Client<'a> {
@@ -18,10 +18,27 @@ pub struct Client<'a> {
     resources: &'a [Resource],
 }
 
+const ERRORS: [&str; 11] = [
+    "ApiError",
+    "BadRequest",
+    "Conflict",
+    "ConnectionFailed",
+    "NotAllowed",
+    "NotAuthenticated",
+    "NotFound",
+    "ServerError",
+    "StatusError",
+    "TooManyRequests",
+    "UnexpectedReply",
+];
+/// The other names in the files of the client.
+const OTHERS: [&str; 7] =
+    ["Page", "AsyncPage", "SyncBase", "AsyncBase", "Credential", "Mapping", "OMIT"];
+
 impl<'a> Client<'a> {
     pub fn new(api: &'a Api, package: &str, resources: &'a [Resource]) -> Self {
         Self {
-            class: pascal(package),
+            class: Scope::with(&[&ERRORS[..], &OTHERS[..]].concat()).unique(&pascal(package)),
             package: package.to_owned(),
             variable: format!("{}_TOKEN", package.to_uppercase()),
             api,
@@ -32,7 +49,7 @@ impl<'a> Client<'a> {
     pub fn write(&self) -> String {
         let one = |r: &Resource| {
             let mut names = [format!("Async{}", r.class), r.class.clone()];
-            names.sort();
+            names.sort_by_key(|name| name.to_lowercase());
             import(4, &format!(".resources.{}", r.attribute), &names)
         };
         let mut types: Vec<String> = self.resources.iter().map(one).collect();
@@ -99,19 +116,6 @@ impl<'a> Client<'a> {
     }
 
     pub fn write_init(&self) -> String {
-        let errors = [
-            "ApiError",
-            "BadRequest",
-            "Conflict",
-            "ConnectionFailed",
-            "NotAllowed",
-            "NotAuthenticated",
-            "NotFound",
-            "ServerError",
-            "StatusError",
-            "TooManyRequests",
-            "UnexpectedReply",
-        ];
         let class = &self.class;
         let mut all = vec![
             "OMIT".to_owned(),
@@ -120,15 +124,19 @@ impl<'a> Client<'a> {
             "AsyncPage".into(),
             "Page".into(),
         ];
-        all.extend(errors.map(str::to_owned));
-        // Constants, classes: the order of ruff.
-        all.sort_by_key(|name| (name != "OMIT", name.clone()));
+        all.extend(ERRORS.map(str::to_owned));
+        // Constants go before classes, as ruff sorts them.
+        let is_constant = |name: &str| name.len() > 1 && !name.contains(|c: char| c.is_lowercase());
+        all.sort_by_key(|name| (!is_constant(name), name.clone()));
+        let mut clients = [format!("Async{class}"), class.clone()];
+        clients.sort_by_key(|name| (!is_constant(name), name.to_lowercase()));
+        let clients = import(0, ".client", &clients);
         let quoted: String = all.iter().map(|name| format!("    \"{name}\",\n")).collect();
-        let names: String = errors.iter().map(|name| format!("    {name},\n")).collect();
+        let names: String = ERRORS.iter().map(|name| format!("    {name},\n")).collect();
         let title = summary(&self.api.title, 90);
         format!(
             "{}\nfrom ._errors import (\n{names})\nfrom ._pages import AsyncPage, Page\nfrom ._values import OMIT\n\
-             from .client import Async{class}, {class}\n\n__all__ = [\n{quoted}]\n",
+             {clients}\n__all__ = [\n{quoted}]\n",
             docstring(&[if title.is_empty() { class.clone() } else { title }], 0)
         )
     }

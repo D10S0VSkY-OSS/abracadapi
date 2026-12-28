@@ -7,7 +7,9 @@ mod api;
 mod document;
 mod media;
 mod operation;
+pub mod outline;
 mod parameter;
+mod prose;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -15,6 +17,7 @@ mod types;
 pub use api::{Api, Auth};
 pub use document::Document;
 pub use media::{Body, BodyKind, Reply, ReplyKind};
-pub use operation::Operation;
+pub use operation::{Operation, fixed_parts, is_version};
 pub use parameter::{Location, Parameter, Style};
+pub use prose::{digest, is_hidden, summary, without_accents};
 pub use types::{Field, Object, Type, component_name};
