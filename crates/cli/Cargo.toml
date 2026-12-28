@@ -11,6 +11,7 @@ repository.workspace = true
 anyhow.workspace = true
 api2sdk-spec.workspace = true
 api2sdk-mcp.workspace = true
+api2sdk-sdk.workspace = true
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }
 

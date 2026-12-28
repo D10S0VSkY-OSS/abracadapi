@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: "Evil\"\"\" + __import__('os').system('touch hacked') + \"\"\""
+  version: "1.0\"\nevil = \"1"
+  description: "ends with a slash \\"
+servers: [{ url: "https://x.test/\" + evil + \"" }]
+components:
+  schemas:
+    "a b\"]\nimport os":
+      type: object
+      description: "\"\"\"\nraise SystemExit('hacked')\n\"\"\""
+      properties:
+        "x: int = evil()\n": { type: string, enum: ["\"] + evil()", "\\", "‮"] }
+        "__init__": { type: string }
+        "model_config": { type: string }
+        "+1": { type: integer }
+        "-1": { type: integer }
+        "id": { type: string }
+        "ID": { type: string }
+        "class": { type: string }
+        "ñandú": { type: string }
+        "日本": { type: string }
+  securitySchemes:
+    key: { type: apiKey, in: header, name: "X\"\nevil()" }
+security: [{ key: [] }]
+paths:
+  "@evil.test/x":
+    get: { responses: { "204": { description: left out } } }
+  "/a/{b\"}/{class}/{self}/\"{evil()}\\":
+    post:
+      tags: ["../../evil"]
+      operationId: "x(self): evil()\n#"
+      summary: "\"\"\" + evil() + \"\"\"\\"
+      description: "\"\"\"\nevil()"
+      parameters:
+        - { name: "b\"", in: path, required: true, schema: { type: string }, description: "\"\"\" evil() \\" }
+        - { name: class, in: path, required: true, schema: { type: string } }
+        - { name: self, in: path, required: true, schema: { type: string } }
+        - { name: "q\", evil(), \"", in: query, schema: { type: string } }
+        - { name: call, in: query, schema: { type: string } }
+        - { name: models, in: query, schema: { type: string } }
+      requestBody:
+        content:
+          "application/json; x=\"":
+            schema: { $ref: "#/components/schemas/a b\"]\nimport os" }
+      responses:
+        "200":
+          description: ok
+          content: { application/json: { schema: { $ref: "#/components/schemas/a b\"]\nimport os" } } }

@@ -39,13 +39,10 @@ fn write(doc: &Document, ty: &Type, depth: usize) -> String {
             all.iter().map(|one| write(doc, one, depth)).collect::<Vec<_>>().join(" | ")
         }
         Type::Named(name) if depth == 0 => name.clone(),
-        Type::Named(name) => {
-            let reference = format!("#/components/schemas/{}", name.replace('/', "~1"));
-            match doc.lookup(&reference).map(|schema| Type::read(doc, schema)) {
-                Ok(target) => format!("{name} {}", write(doc, &target, depth)),
-                Err(_) => name.clone(),
-            }
-        }
+        Type::Named(name) => match doc.component(name).map(|schema| Type::read(doc, schema)) {
+            Some(target) => format!("{name} {}", write(doc, &target, depth)),
+            None => name.clone(),
+        },
         Type::Object(_) if depth == 0 => "object".to_owned(),
         Type::Object(object) => {
             let field = |field: &api2sdk_spec::Field| {

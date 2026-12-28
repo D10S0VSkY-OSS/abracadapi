@@ -8,6 +8,8 @@ mod document;
 mod media;
 mod operation;
 mod parameter;
+#[cfg(test)]
+mod tests;
 mod types;
 
 pub use api::{Api, Auth};

@@ -49,8 +49,7 @@ fn definitions(doc: &Document, mut pending: BTreeSet<String>) -> Map<String, Val
         if found.contains_key(&name) {
             continue;
         }
-        let pointer = format!("#/components/schemas/{}", escape(&name));
-        let schema = doc.lookup(&pointer).cloned().unwrap_or(Value::Bool(true));
+        let schema = doc.component(&name).cloned().unwrap_or(Value::Bool(true));
         found.insert(name, clean(&schema, &mut pending));
     }
     found

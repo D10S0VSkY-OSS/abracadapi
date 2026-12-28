@@ -1,4 +1,4 @@
-use api2sdk_spec::{Api, Auth, BodyKind, Document, Field, Object, ReplyKind, Style, Type};
+use crate::{Api, Auth, BodyKind, Document, Field, Object, ReplyKind, Style, Type};
 use serde_json::{Value, json};
 
 fn api(extra: Value) -> Api {

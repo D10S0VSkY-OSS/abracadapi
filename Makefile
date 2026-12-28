@@ -1,6 +1,9 @@
-.PHONY: ci fmt lint test
+PY := target/venv/bin
+OUT := target/python
 
-ci: fmt lint test
+.PHONY: ci fmt lint test python
+
+ci: fmt lint test python
 
 fmt:
 	cargo fmt --all --check
@@ -10,3 +13,15 @@ lint:
 
 test:
 	cargo test --workspace --locked --quiet
+
+# Writes two SDKs and uses them as anybody would.
+python: target/venv
+	cargo run --quiet --locked -p api2sdk -- build crates/cli/tests/data/shop.yaml --out $(OUT)/shop
+	cargo run --quiet --locked -p api2sdk -- build crates/cli/tests/data/hostile.yaml --out $(OUT)/evil --package evil
+	$(PY)/ruff check $(OUT) tests/python
+	$(PY)/ty check --python $(PY)/python $(OUT)/shop $(OUT)/evil
+	PYTHONPATH=$(OUT)/shop:$(OUT)/evil $(PY)/pytest -q -p no:cacheprovider tests/python
+
+target/venv:
+	uv venv --quiet --python 3.12 $@
+	uv pip install --quiet --python $@ httpx pydantic pytest ruff ty

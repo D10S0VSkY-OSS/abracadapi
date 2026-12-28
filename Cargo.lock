@@ -96,6 +96,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "api2sdk-mcp",
+ "api2sdk-sdk",
  "api2sdk-spec",
  "clap",
  "serde_json",

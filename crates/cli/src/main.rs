@@ -1,6 +1,7 @@
 //! Turns an OpenAPI file into a Python SDK or an MCP server.
 
 mod mcp;
+mod sdk;
 
 use anyhow::Result;
 use api2sdk_spec::{Api, Document};
@@ -16,12 +17,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Write a Python SDK
+    Build(sdk::Args),
     /// Serve the API as MCP tools over standard input and output
     Mcp(mcp::Args),
 }
 
 fn main() -> Result<()> {
     match Cli::parse().command {
+        Command::Build(args) => sdk::run(&args),
         Command::Mcp(args) => mcp::run(args),
     }
 }

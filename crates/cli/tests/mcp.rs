@@ -1,6 +1,7 @@
 //! Drives the real binary over standard input and output, against an API that
 //! listens on this machine.
 
+#[cfg(test)]
 mod support;
 
 use serde_json::{Value, json};
@@ -8,8 +9,9 @@ use support::{Mcp, Reply, shop};
 
 fn call(mcp: &mut Mcp, tool: &str, arguments: Value) -> (bool, String) {
     let result = mcp.ask("tools/call", json!({ "name": tool, "arguments": arguments }));
-    let text = result["content"][0]["text"].as_str().unwrap_or_default().to_owned();
-    (result["isError"].as_bool().unwrap_or(false), text)
+    let text =
+        result.pointer("/content/0/text").and_then(Value::as_str).unwrap_or_default().to_owned();
+    (result.get("isError").and_then(Value::as_bool).unwrap_or(false), text)
 }
 
 #[test]

@@ -61,6 +61,11 @@ impl Document {
         bail!("a $ref points back to itself")
     }
 
+    /// A definition by its key in `components/schemas`.
+    pub fn component(&self, name: &str) -> Option<&Value> {
+        self.root.pointer("/components/schemas")?.get(name)
+    }
+
     /// Finds a reference such as `#/components/schemas/Pet`. Other files and
     /// URLs are refused: the document must not decide what this machine reads.
     pub fn lookup(&self, reference: &str) -> Result<&Value> {

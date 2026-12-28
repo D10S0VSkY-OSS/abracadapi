@@ -182,9 +182,21 @@ fn union(options: Vec<Type>) -> Type {
         one => vec![one],
     });
     for option in nested {
-        if !flat.contains(&option) {
-            flat.push(option);
+        if flat.contains(&option) {
+            continue;
         }
+        let literals = flat.iter_mut().find_map(|one| match one {
+            Type::Literal(values) => Some(values),
+            _ => None,
+        });
+        // Two lists of values are one longer list.
+        if let (Type::Literal(new), Some(old)) = (&option, literals) {
+            let new: Vec<Value> =
+                new.iter().filter(|value| !old.contains(value)).cloned().collect();
+            old.extend(new);
+            continue;
+        }
+        flat.push(option);
     }
     if flat.contains(&Type::Any) || flat.is_empty() {
         return Type::Any;

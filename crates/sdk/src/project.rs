@@ -1,0 +1,58 @@
+//! What makes the output a project: `pyproject.toml` and `README.md`.
+
+use api2sdk_spec::Api;
+
+use crate::{
+    client::Client,
+    resource::Resource,
+    text::{string, summary},
+};
+
+pub fn files(
+    api: &Api,
+    package: &str,
+    client: &Client,
+    resources: &[Resource],
+) -> Vec<(String, String)> {
+    let name = package.replace('_', "-");
+    let title = summary(&api.title, 90);
+    let title = if title.is_empty() { client.class.clone() } else { title };
+    let about = string(&format!("Python client for {title}"));
+    let project = format!(
+        "[project]\nname = \"{name}\"\nversion = \"{}\"\ndescription = {about}\nreadme = \"README.md\"\n\
+         requires-python = \">=3.12\"\ndependencies = [\"httpx>=0.27,<1\", \"pydantic>=2.10,<3\"]\n\n\
+         [build-system]\nrequires = [\"hatchling\"]\nbuild-backend = \"hatchling.build\"\n\n\
+         [tool.hatch.build.targets.wheel]\npackages = [\"{package}\"]\n\n[tool.ruff]\nline-length = 100\n",
+        version(&api.version)
+    );
+    vec![
+        ("pyproject.toml".to_owned(), project),
+        ("README.md".to_owned(), readme(&title, client, resources)),
+    ]
+}
+
+/// The version of the API when Python accepts it as a version.
+fn version(text: &str) -> &str {
+    let is_number = |part: &str| {
+        !part.is_empty() && part.len() < 10 && part.chars().all(|c| c.is_ascii_digit())
+    };
+    if text.split('.').all(is_number) { text } else { "0.1.0" }
+}
+
+fn readme(title: &str, client: &Client, resources: &[Resource]) -> String {
+    let Client { class, package, variable, .. } = client;
+    let example =
+        resources.iter().find_map(|r| Some(format!("{}.{}()", r.attribute, r.example.as_ref()?)));
+    let example = example.unwrap_or_else(|| "...".to_owned());
+    let title = title.replace(['<', '>', '[', ']', '`', '#'], "");
+    format!(
+        "# {title}\n\nPython client, written by [api2sdk](https://github.com/D10S0VSkY-OSS/api2sdk) from the \
+         OpenAPI document.\nChanges made here are lost when it is written again.\n\n```python\nfrom {package} import {class}\n\n\
+         client = {class}(token=\"...\")  # or the variable {variable}\nresult = client.{example}\n```\n\n\
+         Inside `async` code, the same methods with `await`:\n\n```python\nfrom {package} import Async{class}\n\n\
+         async with Async{class}() as client:\n    result = await client.{example}\n```\n\n\
+         - Lists that come in pages: `for item in result` goes through all of them; `result.items` is only the first.\n\
+         - Errors: `NotFound`, `TooManyRequests` and the rest are `{package}.ApiError`.\n\
+         - Calls that are safe to repeat are tried again, twice by default (`max_retries`).\n"
+    )
+}

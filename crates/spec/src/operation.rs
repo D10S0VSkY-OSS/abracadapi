@@ -33,6 +33,11 @@ impl Operation {
         let paths = doc.root().get("paths").and_then(Value::as_object);
         let mut found = Vec::new();
         for (path, item) in paths.into_iter().flatten() {
+            // Joined to the address of the API, `@other.host/` would change the host.
+            if !path.starts_with('/') {
+                warnings.push(format!("{path:?} was left out: a path starts with /"));
+                continue;
+            }
             let item = match doc.resolve(item) {
                 Ok(item) => item,
                 Err(error) => {
