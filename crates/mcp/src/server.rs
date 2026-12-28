@@ -1,3 +1,4 @@
+use api2sdk_spec::outline;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
@@ -16,7 +17,6 @@ use crate::{
     Catalog, Target,
     catalog::Entry,
     http::Answer,
-    outline,
     request::Request,
     schema::{self, shorten},
 };
@@ -86,7 +86,7 @@ impl Server {
             "call": format!("{} {}", entry.operation.method, entry.operation.path),
             "description": description(entry),
             "arguments": schema::of_arguments(&self.catalog.api.document, entry),
-            "returns": outline::of_reply(&self.catalog.api, &entry.operation),
+            "returns": outline::of_reply(&self.catalog.api.document, &entry.operation, 2),
         })
     }
 }

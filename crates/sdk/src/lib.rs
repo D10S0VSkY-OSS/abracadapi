@@ -16,9 +16,6 @@ use api2sdk_spec::Api;
 
 use classes::{Classes, Side};
 
-/// Marks a folder as written by this tool.
-pub const MARKER: &str = ".api2sdk";
-
 /// The parts of the SDK that do not depend on the API.
 const RUNTIME: [(&str, &str); 7] = [
     ("_async.py", include_str!("../runtime/_async.py")),
@@ -34,7 +31,10 @@ const RUNTIME: [(&str, &str); 7] = [
 pub fn package_name(api: &Api, asked: Option<&str>) -> String {
     let title = api.title.to_ascii_lowercase();
     let short = title.trim_end_matches(" api").trim_end_matches(" rest");
-    names::Scope::default().unique(&names::snake(asked.unwrap_or(short)))
+    let name = asked.unwrap_or(short);
+    // A title in another alphabet leaves nothing for a name.
+    let name = if name.contains(|c: char| c.is_ascii_alphabetic()) { name } else { "my_api" };
+    names::package(name)
 }
 
 /// Every file of the SDK, by its path inside the output folder.

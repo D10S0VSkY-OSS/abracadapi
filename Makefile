@@ -19,9 +19,11 @@ python: target/venv
 	cargo run --quiet --locked -p api2sdk -- build crates/cli/tests/data/shop.yaml --out $(OUT)/shop
 	cargo run --quiet --locked -p api2sdk -- build crates/cli/tests/data/hostile.yaml --out $(OUT)/evil --package evil
 	$(PY)/ruff check $(OUT) tests/python
-	$(PY)/ty check --python $(PY)/python $(OUT)/shop $(OUT)/evil
+	$(PY)/ty check --python-version 3.12 --python $(PY)/python $(OUT)/shop $(OUT)/evil
+	cargo run --quiet --locked -p api2sdk -- skill crates/cli/tests/data/shop.yaml --allow-write --out $(OUT)/shop-skill
+	$(PY)/agentskills validate $(OUT)/shop-skill
 	PYTHONPATH=$(OUT)/shop:$(OUT)/evil $(PY)/pytest -q -p no:cacheprovider tests/python
 
 target/venv:
 	uv venv --quiet --python 3.12 $@
-	uv pip install --quiet --python $@ httpx pydantic pytest ruff ty
+	uv pip install --quiet --python $@ httpx pydantic pytest ruff skills-ref ty

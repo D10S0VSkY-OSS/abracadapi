@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use serde_json::Value;
 
 use crate::{Document, Operation, parameter::text};
@@ -46,6 +46,24 @@ impl Api {
             warnings,
             document,
         })
+    }
+
+    /// Leaves only the operations with one of these tags, or all without tags, and
+    /// takes out those that write unless they are allowed. Says how many it took out.
+    pub fn narrow(&mut self, only: &[String], allow_write: bool) -> Result<usize> {
+        if !only.is_empty() {
+            self.operations.retain(|op| op.tags.iter().any(|tag| only.contains(tag)));
+        }
+        let total = self.operations.len();
+        self.operations.retain(|operation| allow_write || operation.is_read_only());
+        let hidden = total - self.operations.len();
+        if self.operations.is_empty() {
+            bail!(
+                "there is nothing to offer: {hidden} operations are hidden because they \
+                 write (--allow-write shows them)"
+            );
+        }
+        Ok(hidden)
     }
 }
 

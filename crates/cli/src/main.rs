@@ -1,7 +1,9 @@
-//! Turns an OpenAPI file into a Python SDK or an MCP server.
+//! Turns an OpenAPI file into a Python SDK, an MCP server or a skill for agents.
 
 mod mcp;
+mod output;
 mod sdk;
+mod skill;
 
 use anyhow::Result;
 use api2sdk_spec::{Api, Document};
@@ -19,6 +21,8 @@ struct Cli {
 enum Command {
     /// Write a Python SDK
     Build(sdk::Args),
+    /// Write a skill that teaches an agent to call the API
+    Skill(skill::Args),
     /// Serve the API as MCP tools over standard input and output
     Mcp(mcp::Args),
 }
@@ -26,6 +30,7 @@ enum Command {
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Build(args) => sdk::run(&args),
+        Command::Skill(args) => skill::run(&args),
         Command::Mcp(args) => mcp::run(args),
     }
 }

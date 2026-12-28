@@ -12,12 +12,15 @@ pub(super) fn read(
     parts: &[Value],
     depth: usize,
 ) -> Type {
-    if let ([only], false) = (parts, map.contains_key("properties")) {
+    // `[{$ref: Rule}, {description: ...}]` is a Rule: opening it would copy its fields
+    // in each place, and those of the definitions inside.
+    let parts: Vec<&Value> = parts.iter().filter(|part| !is_comment(part)).collect();
+    if let ([only], false) = (parts.as_slice(), map.contains_key("properties")) {
         return super::read(doc, only, depth + 1);
     }
     let mut fields: Vec<Field> = Vec::new();
     let mut other = None;
-    let parts = parts.iter().map(|part| read_part(doc, part, depth + 1));
+    let parts = parts.into_iter().map(|part| read_part(doc, part, depth + 1));
     for part in parts.chain([Type::Object(Object { fields: super::own_fields(doc, map, depth) })]) {
         match part {
             Type::Object(object) => merge(&mut fields, object.fields),
@@ -37,6 +40,26 @@ pub(super) fn read(
         _ if fields.is_empty() => Type::Any,
         _ => Type::Object(Object { fields }),
     }
+}
+
+/// Whether the schema only talks about the value, without saying what it is.
+fn is_comment(schema: &Value) -> bool {
+    const WORDS: [&str; 12] = [
+        "title",
+        "description",
+        "default",
+        "example",
+        "examples",
+        "deprecated",
+        "readOnly",
+        "writeOnly",
+        "xml",
+        "externalDocs",
+        "minLength",
+        "maxLength",
+    ];
+    let is_word = |key: &String| WORDS.contains(&key.as_str()) || key.starts_with("x-");
+    schema.as_object().is_some_and(|map| map.keys().all(is_word))
 }
 
 /// A part of `allOf` with its reference followed, because its fields are needed.

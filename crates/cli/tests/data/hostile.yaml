@@ -28,7 +28,7 @@ paths:
     get: { responses: { "204": { description: left out } } }
   "/a/{b\"}/{class}/{self}/\"{evil()}\\":
     post:
-      tags: ["../../evil"]
+      tags: ["../../évil"]
       operationId: "x(self): evil()\n#"
       summary: "\"\"\" + evil() + \"\"\"\\"
       description: "\"\"\"\nevil()"

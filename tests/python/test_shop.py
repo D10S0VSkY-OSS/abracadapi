@@ -16,6 +16,7 @@ from shop import (
     Shop,
     UnexpectedReply,
 )
+from shop._base import Call
 
 TOY = {"id": "1", "kind": "toy", "class": "a", "created_at": "2026-01-02T03:04:05Z"}
 
@@ -143,6 +144,14 @@ def test_a_file_and_its_fields() -> None:
     shop(api).items.upload_photo("1", file=("a.png", b"PNG"), note="ñ")
     assert b'name="file"; filename="a.png"' in sent[0]
     assert 'name="note"\r\n\r\nñ'.encode() in sent[0]
+
+
+def test_a_body_that_is_only_a_file_or_a_text() -> None:
+    base = shop(lambda _: httpx.Response(204))
+    file = base._arguments(Call("POST", "/x", body=b"PNG", kind="multipart"))
+    text = base._arguments(Call("POST", "/x", body="a=1", kind="form"))
+    assert file["files"] == [("file", ("file", b"PNG"))]
+    assert text["content"] == "a=1"
 
 
 def test_events_arrive_one_by_one() -> None:

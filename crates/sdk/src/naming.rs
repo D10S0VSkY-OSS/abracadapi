@@ -1,6 +1,6 @@
 //! Which group each operation belongs to and what its method is called.
 
-use api2sdk_spec::{Operation, ReplyKind};
+use api2sdk_spec::{Operation, ReplyKind, fixed_parts as fixed, is_version, without_accents};
 
 use crate::names::{Scope, snake};
 
@@ -32,20 +32,7 @@ pub fn groups(operations: &[Operation]) -> Vec<(String, Vec<Named<'_>>)> {
 }
 
 fn group(operation: &Operation) -> String {
-    let first = operation.tags.first().map(String::as_str);
-    let fixed = fixed(&operation.path);
-    snake(first.or(fixed.first().copied()).unwrap_or("api"))
-}
-
-/// The fixed parts of a path, without `api` and the version.
-fn fixed(path: &str) -> Vec<&str> {
-    let parts = path.split('/').filter(|part| !part.is_empty() && !part.contains('{'));
-    parts.skip_while(|part| *part == "api" || is_version(part)).collect()
-}
-
-fn is_version(part: &str) -> bool {
-    let number = part.strip_prefix('v').unwrap_or_default();
-    number.starts_with(|c: char| c.is_ascii_digit())
+    snake(&without_accents(operation.area()))
 }
 
 fn method(operation: &Operation, group: &str, all: &[Operation]) -> String {

@@ -43,9 +43,9 @@ impl Classes<'_> {
             Side::Input => ("What the API takes.", ""),
         };
         let head = imports(&self.imports, self.side);
-        // An alias right after the imports takes one line less than a class.
-        if base.is_empty() && written.starts_with("\n\ntype") {
-            written.remove(0);
+        // Classes go two lines after the imports, and anything else one.
+        if base.is_empty() && written.len() > 2 && !written.starts_with("\n\nclass") {
+            written = written.split_off(if head.is_empty() { 2 } else { 1 });
         }
         format!(
             "\"\"\"{about}\"\"\"\n\nfrom __future__ import annotations\n\n{head}{base}{written}"
@@ -97,12 +97,23 @@ impl Classes<'_> {
             }
             return out;
         }
-        // Some key is not a Python name: the other way to write the same.
-        let mut out = format!("{class} = TypedDict(\n    \"{class}\",\n    {{\n");
+        // Some key is not a Python name: the other way to write the same. There the types
+        // are text, which cannot hold escapes: those that need them get a name.
+        let mut out = String::new();
+        let mut keys = String::new();
         for field in &object.fields {
-            let ty = write(self, field);
-            out.push_str(&format!("        {}: {},\n", string(&field.name), string(&ty)));
+            let mut ty = self.write(&field.ty, &format!("{class}{}", pascal(&field.name)), "");
+            if ty.contains(['\\', '\'']) {
+                let alias = self.scope.unique(&format!("{class}{}", pascal(&field.name)));
+                out.push_str(&format!("type {alias} = {ty}\n\n\n"));
+                ty = alias;
+            }
+            if !field.required {
+                ty = format!("{}[{ty}]", self.import("NotRequired"));
+            }
+            let quote = if ty.contains('"') { '\'' } else { '"' };
+            keys.push_str(&format!("        {}: {quote}{ty}{quote},\n", string(&field.name)));
         }
-        out + "    },\n)\n"
+        out + &format!("{class} = TypedDict(\n    \"{class}\",\n    {{\n{keys}    }},\n)\n")
     }
 }

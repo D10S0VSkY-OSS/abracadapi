@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use api2sdk_spec::{Api, Operation};
 
 use crate::{Options, arguments::Arguments, search::Index};
@@ -43,19 +43,8 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn new(mut api: Api, options: &Options) -> Result<Self> {
-        let mut operations = std::mem::take(&mut api.operations);
-        if !options.only.is_empty() {
-            operations.retain(|op| op.tags.iter().any(|tag| options.only.contains(tag)));
-        }
-        let total = operations.len();
-        operations.retain(|operation| options.allow_write || operation.is_read_only());
-        let hidden_writes = total - operations.len();
-        if operations.is_empty() {
-            bail!(
-                "there is nothing to serve: {hidden_writes} operations are hidden because they \
-                 write (--allow-write shows them)"
-            );
-        }
+        let hidden_writes = api.narrow(&options.only, options.allow_write)?;
+        let operations = std::mem::take(&mut api.operations);
         let mut names = Names::default();
         let entry = |operation: Operation| Entry {
             name: names.unique(&operation.id),

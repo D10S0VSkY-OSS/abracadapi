@@ -62,3 +62,10 @@ fn the_same_document_gives_the_same_files() {
         assert_eq!(fs::read(one.join(name)).unwrap(), fs::read(two.join(name)).unwrap());
     }
 }
+
+#[test]
+fn a_package_does_not_take_the_name_of_a_module_of_python() {
+    let out = folder("module");
+    assert!(build(&out, &["--package", "Platform"]).unwrap().status.success());
+    assert!(out.join("platform_api/client.py").exists());
+}

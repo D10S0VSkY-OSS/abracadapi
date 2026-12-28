@@ -1,24 +1,23 @@
-//! What a call returns, in one line: `{id: string, email?: string | null}`.
+//! Types in one line: `{id: string, email?: string | null}`.
 
-use api2sdk_spec::{Api, Document, Operation, ReplyKind, Type};
+use crate::{Document, Operation, ReplyKind, Type};
 
 /// Fields shown of each object.
 const FIELDS: usize = 60;
 
-pub fn of_reply(api: &Api, operation: &Operation) -> String {
+/// What a call returns, with `depth` levels of its objects.
+pub fn of_reply(doc: &Document, operation: &Operation, depth: usize) -> String {
     let reply = &operation.reply;
     match reply.kind {
         ReplyKind::Empty => "nothing".to_owned(),
         ReplyKind::Binary => "a file".to_owned(),
         ReplyKind::Text => "text".to_owned(),
-        ReplyKind::Json | ReplyKind::Events => {
-            write(&api.document, &Type::read(&api.document, &reply.schema), 2)
-        }
+        ReplyKind::Json | ReplyKind::Events => of_type(doc, &Type::read(doc, &reply.schema), depth),
     }
 }
 
 /// Opens named definitions `depth` levels down; below that, only the name.
-fn write(doc: &Document, ty: &Type, depth: usize) -> String {
+pub fn of_type(doc: &Document, ty: &Type, depth: usize) -> String {
     match ty {
         Type::Any => "any".to_owned(),
         Type::Null => "null".to_owned(),
@@ -32,22 +31,22 @@ fn write(doc: &Document, ty: &Type, depth: usize) -> String {
         Type::Literal(values) => {
             values.iter().take(20).map(ToString::to_string).collect::<Vec<_>>().join(" | ")
         }
-        Type::List(item) => format!("[{}]", write(doc, item, depth)),
-        Type::Map(item) => format!("{{[key]: {}}}", write(doc, item, depth.saturating_sub(1))),
+        Type::List(item) => format!("[{}]", of_type(doc, item, depth)),
+        Type::Map(item) => format!("{{[key]: {}}}", of_type(doc, item, depth.saturating_sub(1))),
         Type::Union(all) => {
             let depth = if all.len() > 2 { 0 } else { depth };
-            all.iter().map(|one| write(doc, one, depth)).collect::<Vec<_>>().join(" | ")
+            all.iter().map(|one| of_type(doc, one, depth)).collect::<Vec<_>>().join(" | ")
         }
         Type::Named(name) if depth == 0 => name.clone(),
         Type::Named(name) => match doc.component(name).map(|schema| Type::read(doc, schema)) {
-            Some(target) => format!("{name} {}", write(doc, &target, depth)),
+            Some(target) => format!("{name} {}", of_type(doc, &target, depth)),
             None => name.clone(),
         },
         Type::Object(_) if depth == 0 => "object".to_owned(),
         Type::Object(object) => {
-            let field = |field: &api2sdk_spec::Field| {
+            let field = |field: &crate::Field| {
                 let mark = if field.required { "" } else { "?" };
-                format!("{}{mark}: {}", field.name, write(doc, &field.ty, depth - 1))
+                format!("{}{mark}: {}", field.name, of_type(doc, &field.ty, depth - 1))
             };
             let mut fields: Vec<String> = object.fields.iter().take(FIELDS).map(field).collect();
             if object.fields.len() > FIELDS {

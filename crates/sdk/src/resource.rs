@@ -39,20 +39,25 @@ pub fn write<'a>(
     // The suffix keeps it apart from the client: an API called Items may have `items`.
     let class = format!("{}Resource", pascal(group));
     let mut classes = String::new();
+    // The same without descriptions, where a word could look like a name in use.
+    let mut code = String::new();
     for is_async in [false, true] {
         let (prefix, client) = if is_async { ("Async", "AsyncBase") } else { ("", "SyncBase") };
         classes.push_str(&format!(
             "\n\nclass {prefix}{class}:\n    def __init__(self, client: {client}) -> None:\n        \
              self._client = client\n"
         ));
-        methods.iter().for_each(|method| classes.push_str(&write_method(method, is_async)));
+        for method in &methods {
+            classes.push_str(&write_method(method, is_async, &method.docstring()));
+            code.push_str(&write_method(method, is_async, ""));
+        }
     }
     if methods.iter().any(|method| matches!(method.reply, Reply::Events(_))) {
         used.extend(["AsyncIterator", "Iterator"]);
     }
     let text = format!(
         "\"\"\"The operations of ``{group}``.\"\"\"\n\nfrom __future__ import annotations\n\n{}{classes}",
-        head(&classes, &used)
+        head(&code, &used)
     );
     let example = methods.iter().find(|method| {
         method.operation.is_read_only()
@@ -104,7 +109,7 @@ fn head(classes: &str, used: &BTreeSet<&'static str>) -> String {
     )
 }
 
-fn write_method(method: &Method, is_async: bool) -> String {
+fn write_method(method: &Method, is_async: bool, about: &str) -> String {
     let page = if is_async { "AsyncPage" } else { "Page" };
     let iterator = if is_async { "AsyncIterator" } else { "Iterator" };
     let (returns, send) = match &method.reply {
@@ -126,10 +131,9 @@ fn write_method(method: &Method, is_async: bool) -> String {
     };
     let import = if send.contains("models.") { "        from .. import models\n\n" } else { "" };
     format!(
-        "\n    {define} {}{} -> {returns}:\n{}{import}{}        return {wait}self._client.{send}\n",
+        "\n    {define} {}{} -> {returns}:\n{about}{import}{}        return {wait}self._client.{send}\n",
         method.name,
         signature(&method.arguments),
-        method.docstring(),
         write_call(method),
     )
 }

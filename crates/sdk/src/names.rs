@@ -1,105 +1,23 @@
 //! Python names from whatever the document uses.
 
+mod taken;
+
 use std::collections::HashSet;
 
-/// Words of the language, and names that generated code uses for something else.
-const RESERVED: [&str; 57] = [
-    "False",
-    "None",
-    "True",
-    "and",
-    "as",
-    "assert",
-    "async",
-    "await",
-    "break",
-    "class",
-    "continue",
-    "def",
-    "del",
-    "elif",
-    "else",
-    "except",
-    "finally",
-    "for",
-    "from",
-    "global",
-    "if",
-    "import",
-    "in",
-    "is",
-    "lambda",
-    "nonlocal",
-    "not",
-    "or",
-    "pass",
-    "raise",
-    "return",
-    "try",
-    "while",
-    "with",
-    "yield",
-    "self",
-    "int",
-    "str",
-    "float",
-    "bool",
-    "list",
-    "dict",
-    "bytes",
-    "type",
-    "Any",
-    "BaseModel",
-    "Field",
-    "Literal",
-    "Model",
-    "NotRequired",
-    "Sequence",
-    "Mapping",
-    "TypedDict",
-    "Upload",
-    "Omit",
-    "OMIT",
-    "object",
-];
-/// Attributes that a Pydantic model already has.
-const OF_MODELS: [&str; 29] = [
-    "construct",
-    "copy",
-    "dict",
-    "fields",
-    "from_orm",
-    "json",
-    "model_computed_fields",
-    "model_config",
-    "model_construct",
-    "model_copy",
-    "model_dump",
-    "model_dump_json",
-    "model_extra",
-    "model_fields",
-    "model_fields_set",
-    "model_json_schema",
-    "model_parametrized_name",
-    "model_post_init",
-    "model_rebuild",
-    "model_validate",
-    "model_validate_json",
-    "model_validate_strings",
-    "parse_file",
-    "parse_obj",
-    "parse_raw",
-    "schema",
-    "schema_json",
-    "update_forward_refs",
-    "validate",
-];
+use taken::{BUILT_IN, MODULES, OF_MODELS, RESERVED};
 
 /// `createdAt`, `created-at` and `Created At` give `created_at`.
 pub fn snake(text: &str) -> String {
     let words = words(text);
     let name = words.join("_").to_lowercase();
     start_with_letter(name, "n_")
+}
+
+/// `Platform` gives `platform_api`, because Python has its own `platform`.
+pub fn package(text: &str) -> String {
+    let name = snake(text);
+    let is_taken = MODULES.split_whitespace().any(|module| module == name);
+    if is_taken { format!("{name}_api") } else { Scope::default().unique(&name) }
 }
 
 /// `issue-comment` gives `IssueComment`.
@@ -174,6 +92,11 @@ pub struct Scope {
 impl Scope {
     pub fn with(used: &[&str]) -> Self {
         Self { used: used.iter().map(|name| (*name).to_owned()).collect() }
+    }
+
+    /// The scope of the classes of a file.
+    pub fn of_classes() -> Self {
+        Self::with(&BUILT_IN)
     }
 
     /// The scope of the fields of a model.

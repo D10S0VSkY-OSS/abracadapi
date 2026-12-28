@@ -4,11 +4,11 @@ mod write;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use api2sdk_spec::{Document, Object, Type};
+use api2sdk_spec::{Document, Object, Type, summary};
 
 use crate::{
     names::{Scope, pascal},
-    text::{literal, summary},
+    text::literal,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +35,7 @@ impl<'a> Classes<'a> {
         Self {
             doc,
             side,
-            scope: Scope::default(),
+            scope: Scope::of_classes(),
             named: HashMap::new(),
             pending: VecDeque::new(),
             imports: BTreeSet::new(),
@@ -71,9 +71,9 @@ impl<'a> Classes<'a> {
             Type::Bytes => self.import("Upload"),
             Type::DateTime if is_output => self.import("_dt.datetime"),
             Type::Date if is_output => self.import("_dt.date"),
-            Type::DateTime => format!("{} | str", self.import("_dt.datetime")),
-            Type::Date => format!("{} | str", self.import("_dt.date")),
-            Type::Literal(values) => self.write_literal(values),
+            Type::DateTime | Type::Date | Type::Literal(_) => {
+                self.write_options(ty, hint, module).join(" | ")
+            }
             Type::List(item) => {
                 let item = self.write(item, &format!("{hint}Item"), module);
                 // A group usually has a method called `list`, which hides the type.
@@ -93,9 +93,10 @@ impl<'a> Classes<'a> {
                 let mut written: Vec<String> = Vec::new();
                 for (at, option) in options.iter().enumerate() {
                     let hint = if at == 0 { hint.to_owned() } else { format!("{hint}{}", at + 1) };
-                    let one = self.write(option, &hint, module);
-                    if !written.contains(&one) {
-                        written.push(one);
+                    for one in self.write_options(option, &hint, module) {
+                        if !written.contains(&one) {
+                            written.push(one);
+                        }
                     }
                 }
                 written.join(" | ")
@@ -114,14 +115,26 @@ impl<'a> Classes<'a> {
         name.to_owned()
     }
 
-    /// The values that the API returns may grow; those that it takes may not.
-    fn write_literal(&mut self, values: &[serde_json::Value]) -> String {
-        let all = values.iter().map(literal).collect::<Vec<_>>().join(", ");
-        let written = format!("{}[{all}]", self.import("Literal"));
-        match (self.side, values.first()) {
-            (Side::Output, Some(first)) if first.is_string() => format!("{written} | str"),
-            (Side::Output, Some(first)) if first.is_i64() => format!("{written} | int"),
-            _ => written,
+    /// The types that one takes: a date can be given as text, and the values that the
+    /// API returns may grow.
+    fn write_options(&mut self, ty: &Type, hint: &str, module: &str) -> Vec<String> {
+        let is_output = self.side == Side::Output;
+        let text = "str".to_owned();
+        match ty {
+            Type::DateTime if !is_output => vec![self.import("_dt.datetime"), text],
+            Type::Date if !is_output => vec![self.import("_dt.date"), text],
+            Type::Literal(values) => {
+                let all = values.iter().map(literal).collect::<Vec<_>>().join(", ");
+                let mut options = vec![format!("{}[{all}]", self.import("Literal"))];
+                if is_output && values.iter().any(serde_json::Value::is_string) {
+                    options.push(text);
+                }
+                if is_output && values.iter().any(serde_json::Value::is_i64) {
+                    options.push("int".to_owned());
+                }
+                options
+            }
+            _ => vec![self.write(ty, hint, module)],
         }
     }
 

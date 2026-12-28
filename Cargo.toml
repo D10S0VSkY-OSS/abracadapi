@@ -3,6 +3,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
+publish = false
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.91"
@@ -16,6 +17,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 api2sdk-spec = { path = "crates/spec" }
 api2sdk-mcp = { path = "crates/mcp" }
 api2sdk-sdk = { path = "crates/sdk" }
+api2sdk-skill = { path = "crates/skill" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

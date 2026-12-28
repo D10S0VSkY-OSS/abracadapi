@@ -3,3 +3,7 @@ target/
 __pycache__/
 *.log
 /specs/
+.venv/
+.ruff_cache/
+__pycache__/
+/dist/
