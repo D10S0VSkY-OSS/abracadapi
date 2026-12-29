@@ -22,7 +22,7 @@ fn read(schema: Value) -> Type {
 #[test]
 fn refuses_what_it_cannot_read() {
     for (text, reason) in [
-        ("{\"swagger\": \"2.0\"}", "Swagger 2.0"),
+        ("{\"swagger\": \"1.2\"}", "no `openapi` field"),
         ("openapi: 4.0.0", "not supported"),
         ("{}", "no `openapi` field"),
         ("{", "not valid JSON"),
@@ -193,4 +193,65 @@ fn endless_definitions_end() {
     ] })),
         Type::Named("Loop".into())
     );
+}
+
+/// An operation of a document in 2.0, with these things shared.
+fn old(shared: Value, operation: Value) -> Api {
+    let mut root = json!({
+        "swagger": "2.0", "host": "a.test", "basePath": "/v1", "schemes": ["http", "https"],
+        "consumes": ["application/json"], "produces": ["application/json"],
+        "definitions": { "Pet": { "properties": { "name": { "type": "string", "x-nullable": true } } } },
+        "paths": { "/pets/{id}": {
+            "parameters": [{ "name": "id", "in": "path", "required": true, "type": "integer" }],
+            "post": operation,
+        } },
+    });
+    root.as_object_mut().unwrap().extend(shared.as_object().unwrap().clone());
+    Api::new(Document::from_value(root).unwrap()).unwrap()
+}
+
+#[test]
+fn reads_version_2() {
+    let api = old(
+        json!({
+            "parameters": { "pet": { "name": "pet", "in": "body", "required": true, "schema": { "$ref": "#/definitions/Pet" } } },
+            "responses": { "Pet": { "description": "", "schema": { "$ref": "#/definitions/Pet" } } },
+            "securityDefinitions": { "login": {
+                "type": "oauth2", "flow": "application", "tokenUrl": "https://a.test/token", "scopes": { "read": "" },
+            } },
+        }),
+        json!({
+            "parameters": [
+                { "$ref": "#/parameters/pet" },
+                { "name": "tags", "in": "query", "type": "array", "items": { "type": "string" } },
+                { "name": "kinds", "in": "query", "type": "array", "collectionFormat": "multi" },
+            ],
+            "responses": { "200": { "$ref": "#/responses/Pet" } },
+        }),
+    );
+    assert!(api.warnings.is_empty(), "{:?}", api.warnings);
+    assert_eq!(api.base_url.as_deref(), Some("https://a.test/v1"));
+    assert_eq!(api.oauth.as_ref().unwrap().token_url, "https://a.test/token");
+    let operation = &api.operations[0];
+    let styles: Vec<_> = operation.parameters.iter().map(|one| one.style).collect();
+    assert_eq!(styles, [Style::Comma, Style::Comma, Style::Repeat]);
+    let body = operation.body.as_ref().unwrap();
+    assert!(body.required && body.kind == BodyKind::Json);
+    let pet = Type::read(&api.document, &body.schema);
+    assert_eq!(pet, Type::Named("Pet".into()));
+    assert_eq!(Type::read(&api.document, &operation.reply.schema), pet);
+    let name = api.document.component("Pet").unwrap().pointer("/properties/name").unwrap();
+    assert_eq!(Type::read(&api.document, name), Type::Text.or_null());
+}
+
+#[test]
+fn the_fields_of_version_2_are_a_form() {
+    let field =
+        |ty: &str| json!({ "name": "photo", "in": "formData", "required": true, "type": ty });
+    for (ty, kind) in [("string", BodyKind::Form), ("file", BodyKind::Multipart)] {
+        let api = old(json!({}), json!({ "parameters": [field(ty)] }));
+        let body = api.operations[0].body.as_ref().unwrap();
+        assert_eq!((body.kind, body.required), (kind, true));
+        assert_eq!(api.operations[0].parameters.len(), 1);
+    }
 }

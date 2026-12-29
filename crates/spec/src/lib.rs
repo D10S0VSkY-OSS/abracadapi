@@ -1,4 +1,4 @@
-//! Reads an OpenAPI 3.x document into operations and types.
+//! Reads an OpenAPI document into operations and types.
 //!
 //! Definitions are read once and referenced by name. Nothing is expanded per
 //! operation: that copying is what makes large documents slow elsewhere.
@@ -11,6 +11,7 @@ mod operation;
 pub mod outline;
 mod parameter;
 mod prose;
+mod swagger;
 #[cfg(test)]
 mod tests;
 mod types;
