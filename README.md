@@ -60,7 +60,7 @@ that a team can share, and the credentials stay in variables such as `SHOP_TOKEN
 
 For any other agent, the skill alone: `npx skills add D10S0VSkY-OSS/abracadapi`.
 
-- [`llms.txt`](llms.txt) has the commands and the rules in one page, to paste or to fetch.
+- [`llms.txt`](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/llms.txt) has the commands and the rules in one page, to paste or to fetch.
 - `--json` gives the result of every command as JSON. Nothing asks questions.
 - Each SDK has an `AGENTS.md` that says where things are and what not to edit.
 
@@ -299,8 +299,8 @@ Measured on a laptop, from start to end of the command:
 
 ## Contributing
 
-[`AGENTS.md`](AGENTS.md) says where things are and how to check a change, for people too.
-[`docs/design.md`](docs/design.md) has the reasons.
+[`AGENTS.md`](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/AGENTS.md) says where things are and how to check a change, for people too.
+[`docs/design.md`](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/docs/design.md) has the reasons.
 
 ## Licence
 
