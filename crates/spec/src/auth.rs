@@ -42,7 +42,7 @@ pub(crate) fn credentials(doc: &Document, operations: &[Operation]) -> Vec<Crede
     }
     let mut found: Vec<(usize, Credential)> = Vec::new();
     for (name, scheme) in schemes(doc) {
-        let Some(auth) = read(&scheme) else { continue };
+        let Some(auth) = read(name, &scheme) else { continue };
         let votes = votes.get(name).copied().unwrap_or_default();
         match found.iter_mut().find(|(_, old)| old.auth == auth) {
             Some((old, _)) => *old += votes,
@@ -63,14 +63,13 @@ fn schemes(doc: &Document) -> impl Iterator<Item = (&str, Value)> {
     all.filter_map(|(name, scheme)| Some((name.as_str(), doc.resolve(scheme).ok()?.clone())))
 }
 
-fn read(scheme: &Value) -> Option<Auth> {
+fn read(key: &str, scheme: &Value) -> Option<Auth> {
     let name = text(scheme, "name");
     match scheme.get("type")?.as_str()? {
         "http" if text(scheme, "scheme").eq_ignore_ascii_case("basic") => Some(Auth::Basic),
         "http" | "oauth2" | "openIdConnect" => Some(Auth::Bearer),
         "apiKey" if name.is_empty() => None,
-        // `Authorization` as a key is a bearer token in nearly every document that
-        // says so, but not in all: it is sent as given.
+        "apiKey" if is_bearer(key, &name, scheme) => Some(Auth::Bearer),
         "apiKey" => match scheme.get("in")?.as_str()? {
             "header" => Some(Auth::Header(name)),
             "query" => Some(Auth::Query(name)),
@@ -79,6 +78,13 @@ fn read(scheme: &Value) -> Option<Auth> {
         },
         _ => None,
     }
+}
+
+/// Swagger 2.0 had no bearer tokens, so many documents declare them as a key in the
+/// `Authorization` header and say what it is in words.
+fn is_bearer(key: &str, name: &str, scheme: &Value) -> bool {
+    let words = format!("{key} {}", text(scheme, "description")).to_lowercase();
+    name.eq_ignore_ascii_case("authorization") && words.contains("bearer")
 }
 
 pub(crate) fn oauth(doc: &Document) -> Option<OAuth> {

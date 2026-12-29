@@ -177,7 +177,9 @@ def _backoff(attempt: int) -> float:
 
 def _header(place: Place, name: str, secret: str) -> tuple[str, str]:
     if place == "bearer":
-        return "authorization", f"Bearer {secret}"
+        # Some documents ask for the word too, so people paste it.
+        token = secret[7:] if secret[:7].lower() == "bearer " else secret
+        return "authorization", f"Bearer {token}"
     if place == "basic":
         pair = secret if ":" in secret else secret + ":"
         return "authorization", "Basic " + b64encode(pair.encode()).decode()
@@ -188,6 +190,7 @@ def _content(call: Call, headers: dict[str, str]) -> dict[str, Any]:
     if call.body is values.OMIT:
         return {}
     if call.kind == "json":
+        headers["content-type"] = call.content_type
         return {"json": to_jsonable_python(call.body, by_alias=True)}
     if call.kind == "multipart":
         # Some documents describe only the file, without the name of its field.

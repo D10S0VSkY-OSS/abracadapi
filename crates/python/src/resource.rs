@@ -216,7 +216,8 @@ fn write_body(method: &Method) -> Vec<String> {
     };
     let mut parts = vec![format!("body={value}")];
     let kind = match body.kind {
-        BodyKind::Json => return parts,
+        BodyKind::Json if body.content_type == "application/json" => return parts,
+        BodyKind::Json => "json",
         BodyKind::Form => "form",
         BodyKind::Multipart => "multipart",
         BodyKind::Raw => "raw",

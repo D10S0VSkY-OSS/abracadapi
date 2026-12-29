@@ -62,7 +62,12 @@ fn method(operation: &Operation, group: &str, is_readable: bool) -> String {
     let starts = [format!("{group}_"), format!("{one}_")];
     let short = ends.iter().find_map(|end| name.strip_suffix(end.as_str()));
     let short = short.or_else(|| starts.iter().find_map(|start| name.strip_prefix(start.as_str())));
-    short.unwrap_or(&name).to_owned()
+    let short = short.unwrap_or(&name);
+    // One of several words is not there by chance: Kubernetes repeats `core_v1` in all.
+    match group.contains('_') {
+        true => short.replacen(&format!("_{group}_"), "_", 1),
+        false => short.to_owned(),
+    }
 }
 
 /// Whether the id only repeats the method and the path, as in `GetCustomersCustomer`

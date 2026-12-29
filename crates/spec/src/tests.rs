@@ -106,6 +106,31 @@ fn finds_the_server_and_the_credential() {
 }
 
 #[test]
+fn a_key_that_says_bearer_is_a_token() {
+    let read = |about: &str| {
+        let key = json!({ "type": "apiKey", "in": "header", "name": "authorization", "description": about });
+        let api = api(json!({ "components": { "securitySchemes": { "key": key } } }));
+        api.credentials.first().map(|one| one.auth.clone())
+    };
+    assert_eq!(read("Bearer Token authentication"), Some(Auth::Bearer));
+    assert_eq!(read("Your key"), Some(Auth::Header("authorization".to_owned())));
+}
+
+#[test]
+fn chooses_the_content_type_of_a_body() {
+    let choose = |names: &[&str]| {
+        let content: serde_json::Map<_, _> =
+            names.iter().map(|name| ((*name).to_owned(), json!({}))).collect();
+        let call = json!({ "requestBody": { "required": true, "content": content } });
+        let api = api(json!({ "paths": { "/a": { "patch": call } } }));
+        api.operations.first().and_then(|one| one.body.clone()).map(|body| body.content_type)
+    };
+    let patches = ["application/json-patch+json", "application/merge-patch+json"];
+    assert_eq!(choose(&patches).as_deref(), Some("application/merge-patch+json"));
+    assert_eq!(choose(&["*/*"]).as_deref(), Some("application/json"));
+}
+
+#[test]
 fn reads_types() {
     let text = || Type::Text;
     for (schema, expected) in [

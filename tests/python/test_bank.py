@@ -97,6 +97,12 @@ def test_several_credentials_go_together() -> None:
     assert api.sent()[1] == "Basic YWRhOnB3"
 
 
+def test_the_word_bearer_is_not_repeated() -> None:
+    api = Api()
+    api.sync(token="Bearer jwt").accounts.get_me()
+    assert api.sent() == ["Bearer jwt"]
+
+
 def test_credentials_come_from_variables(monkeypatch: pytest.MonkeyPatch) -> None:
     api = Api()
     monkeypatch.setenv("BANK_APP_KEY", "k")

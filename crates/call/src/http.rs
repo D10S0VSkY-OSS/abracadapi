@@ -173,7 +173,7 @@ impl Target {
         }
         for (auth, secret) in &self.credentials {
             let (name, value) = match auth {
-                Auth::Bearer => (AUTHORIZATION, format!("Bearer {secret}")),
+                Auth::Bearer => (AUTHORIZATION, bearer(secret)),
                 Auth::Basic => (AUTHORIZATION, basic(secret)),
                 Auth::Header(name) => {
                     (name.parse().context("the name of a header")?, secret.clone())
@@ -206,6 +206,12 @@ fn hidden(text: &str) -> Result<HeaderValue> {
     };
     value.set_sensitive(true);
     Ok(value)
+}
+
+fn bearer(secret: &str) -> String {
+    // Some documents ask for the word too, so people paste it.
+    let word = secret.get(..7).filter(|word| word.eq_ignore_ascii_case("bearer "));
+    format!("Bearer {}", word.and_then(|word| secret.get(word.len()..)).unwrap_or(secret))
 }
 
 /// `user:password` as the Basic scheme writes it.
