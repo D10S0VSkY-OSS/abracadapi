@@ -1,0 +1,106 @@
+# The shapes that are hard to write in Rust.
+openapi: 3.1.0
+info: { title: Zoo API, version: "2026-01-02" }
+servers: [{ url: /api/v1 }]
+components:
+  schemas:
+    Cat: { type: object, required: [kind], properties: { kind: { const: cat }, lives: { type: integer } } }
+    Dog: { type: object, required: [kind], properties: { kind: { const: dog }, friend: { $ref: "#/components/schemas/Animal" } } }
+    Animal: { oneOf: [{ $ref: "#/components/schemas/Cat" }, { $ref: "#/components/schemas/Dog" }, { type: string }] }
+    Plain: { type: object, properties: { name: { type: string } } }
+    Strict: { type: object, required: [name, age], properties: { name: { type: string }, age: { type: integer } } }
+    Result: { anyOf: [{ $ref: "#/components/schemas/Plain" }, { $ref: "#/components/schemas/Strict" }] }
+    Left: { type: object, properties: { right: { $ref: "#/components/schemas/Right" } } }
+    Right: { type: object, properties: { left: { $ref: "#/components/schemas/Left" }, all: { type: array, items: { $ref: "#/components/schemas/Left" } } } }
+    Nest: { type: array, items: { $ref: "#/components/schemas/Nest" } }
+    Loop: { $ref: "#/components/schemas/Loop" }
+    Sort: { type: string, enum: [asc, ASC, "", "1", other, unlisted, Self, "+1"] }
+    Option:
+      type: object
+      properties:
+        type: { $ref: "#/components/schemas/Sort" }
+        Type: { type: string }
+        extra: { type: string }
+        nest: { $ref: "#/components/schemas/Nest" }
+        loop: { $ref: "#/components/schemas/Loop" }
+        left: { $ref: "#/components/schemas/Left" }
+        size: { type: integer, enum: [1, 2] }
+        maybe: { oneOf: [{ $ref: "#/components/schemas/Left" }, { type: "null" }] }
+    Big:
+      type: object
+      required: [a, b, c, d, e, f, g, h, kind]
+      properties:
+        a: { type: string }
+        b: { type: string }
+        c: { type: string }
+        d: { type: string }
+        e: { type: string }
+        f: { type: string }
+        g: { type: string }
+        h: { type: [string, "null"] }
+        i: { type: string }
+        kind: { const: big }
+paths:
+  /animals:
+    get:
+      operationId: animals/list
+      tags: [animals]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Animal" } } } } } }
+    post:
+      operationId: animals/create
+      tags: [animals]
+      description: "See [the guide](https://zoo.test/guide), <b>now</b> [or later]: `a [b]`, http://zoo.test/x. - 1. # *"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Animal" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Animal" } } } } }
+  /old:
+    get: { operationId: animals/old, tags: [animals], deprecated: true, responses: { "204": { description: ok } } }
+  /result:
+    get:
+      operationId: animals/result
+      tags: [animals]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Result" } } } } }
+  /option:
+    get:
+      operationId: animals/option
+      tags: [animals]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Option" } } } } }
+    put:
+      operationId: animals/new
+      tags: [animals]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Big" } } } }
+      responses: { "200": { description: ok, content: { text/plain: { schema: { type: string } } } } }
+    patch:
+      operationId: animals/patch
+      tags: [animals]
+      requestBody: { content: { application/merge-patch+json: { schema: { $ref: "#/components/schemas/Plain" } } } }
+      responses: { "200": { description: ok, content: { application/octet-stream: {} } } }
+  /files/{a}/{b}/{c}/{d}/{e}/{f}:
+    parameters:
+      - { name: a, in: path, required: true, schema: { type: string } }
+      - { name: b, in: path, required: true, schema: { type: string } }
+      - { name: c, in: path, required: true, schema: { type: integer } }
+      - { name: d, in: path, required: true, schema: { $ref: "#/components/schemas/Sort" } }
+      - { name: e, in: path, required: true, schema: { type: string } }
+      - { name: f, in: path, required: true, schema: { type: array, items: { type: string } } }
+      - { name: gone, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: files/clone
+      tags: [resources]
+      parameters: [{ name: X-Trace, in: header, required: true, schema: { type: string } }, { name: seen, in: cookie, schema: { type: boolean } }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                one: { type: string, format: binary }
+                many: { type: array, items: { type: string, format: binary } }
+                either: { oneOf: [{ type: string, format: binary }, { type: array, items: { type: string, format: binary } }] }
+                tags: { type: array, items: { type: string } }
+      responses: { "204": { description: ok } }
+  /raw:
+    put:
+      operationId: files/raw
+      tags: [type]
+      requestBody: { required: true, content: { image/png: {} } }
+      responses: { "204": { description: ok } }
