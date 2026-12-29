@@ -1,6 +1,6 @@
 [package]
 name = "api2sdk"
-description = "Turn any OpenAPI file into a Python SDK, an MCP server or an agent skill"
+description = "Turn any OpenAPI file into SDKs, a command line program, an MCP server or an agent skill"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

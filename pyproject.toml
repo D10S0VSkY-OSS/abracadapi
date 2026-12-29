@@ -4,12 +4,12 @@ build-backend = "maturin"
 
 [project]
 name = "api2sdk"
-description = "Turn any OpenAPI file into a Python SDK, an MCP server or an agent skill"
+description = "Turn any OpenAPI file into SDKs, a command line program, an MCP server or an agent skill"
 readme = "README.md"
 requires-python = ">=3.8"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
-keywords = ["openapi", "sdk", "mcp", "skills", "codegen"]
+keywords = ["openapi", "sdk", "cli", "mcp", "skills", "codegen", "typescript", "go", "rust"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
