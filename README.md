@@ -13,7 +13,23 @@ uvx abracadapi skill openapi.json --out skills/my-api             # a skill for 
 uvx abracadapi update --from new.json                             # the API changed: all of it again
 ```
 
-It reads OpenAPI 3.0 and 3.1, in JSON or YAML.
+It reads OpenAPI 3.0 and 3.1, in JSON or YAML, from a file or an address. The document of an address is
+saved next to what it writes, so that `update` can compare with it.
+
+## For coding agents
+
+```bash
+uvx abracadapi connect --to claude                 # the agent learns to use abracadapi (or codex)
+uvx abracadapi connect openapi.json --to claude    # the agent can call this API, read-only
+```
+
+The first one writes a skill in the project: from then on, the agent generates the client instead of
+writing it by hand, and says what a new version of the API breaks before touching the code. The second
+adds the MCP server to `.mcp.json` or `.codex/config.toml`, next to those that you have. Both are files
+that a team can share, and the credentials stay in variables such as `SHOP_TOKEN`.
+
+- `--json` gives the result of every command as JSON. Nothing asks questions.
+- Each SDK has an `AGENTS.md` that says where things are and what not to edit.
 
 ## SDKs
 
@@ -161,13 +177,15 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
 
 ## MCP server
 
+`connect` writes this for Claude Code and Codex. For any other agent:
+
 ```json
 {
   "mcpServers": {
     "my-api": {
       "command": "uvx",
-      "args": ["abracadapi", "mcp", "/path/to/openapi.json"],
-      "env": { "ABRACADAPI_TOKEN": "..." }
+      "args": ["abracadapi", "mcp", "/path/to/openapi.json", "--name", "my-api"],
+      "env": { "MY_API_TOKEN": "..." }
     }
   }
 }

@@ -1,5 +1,6 @@
 //! What makes the output a project: `package.json`, `tsconfig.json` and `README.md`.
 
+use abracadapi_plan::guide;
 use abracadapi_spec::Api;
 use serde_json::Value;
 
@@ -10,14 +11,21 @@ pub fn files(
     package: &str,
     client: &Client,
     resources: &[Resource],
-) -> [(String, String); 4] {
+) -> [(String, String); 5] {
     [
         ("package.json", manifest(api, package, client)),
         ("tsconfig.json", include_str!("../project/tsconfig.json").to_owned()),
         (".gitignore", "dist/\nnode_modules/\n".to_owned()),
+        ("AGENTS.md", agents(client)),
         ("README.md", readme(package, client, resources)),
     ]
     .map(|(name, text)| (name.to_owned(), text))
+}
+
+fn agents(client: &Client) -> String {
+    let find = "`src/resources/` has one file per group, with what each operation takes. To find one by \
+                its\n  path: `grep -rn '/items' src/resources`. What it returns is in `src/models.ts`.";
+    guide(find, "`tsc --noEmit`", &client.variable)
 }
 
 fn manifest(api: &Api, package: &str, client: &Client) -> String {

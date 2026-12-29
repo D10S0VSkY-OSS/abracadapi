@@ -5,14 +5,14 @@ use abracadapi_mcp::{Options, ToolMode};
 use anyhow::{Context, Result};
 use clap::ValueEnum;
 
-/// How the variables with the credentials start: `ABRACADAPI_TOKEN`. They are not
-/// arguments because other programs can read the arguments of a process.
-const VARIABLES: &str = "ABRACADAPI";
-
 #[derive(clap::Args)]
 pub struct Args {
-    /// The OpenAPI document, in JSON or YAML
+    /// The OpenAPI document, in JSON or YAML: a file or an address
     document: PathBuf,
+    /// How the variables with the credentials start: `ABRACADAPI_TOKEN`. They are not
+    /// arguments because other programs can read the arguments of a process
+    #[arg(long, default_value = "abracadapi")]
+    name: String,
     /// The address of the API, when it is not the one in the document
     #[arg(long)]
     base_url: Option<String>,
@@ -47,7 +47,7 @@ enum Mode {
 }
 
 pub fn run(args: Args) -> Result<()> {
-    let api = crate::read(&args.document)?;
+    let api = crate::source::read(&args.document)?;
     let base = args.base_url.or_else(|| api.base_url.clone());
     let base = base.context("the document has no server address: pass --base-url")?;
     let certificates = args.ca_cert.map(fs::read).transpose().context("cannot read --ca-cert")?;
@@ -56,7 +56,7 @@ pub fn run(args: Args) -> Result<()> {
         base_url: base.clone(),
         certificates,
         headers: args.header,
-        ..Settings::from_env(&api, VARIABLES)
+        ..Settings::from_env(&api, &args.name)
     })?;
     if target.is_exposed() {
         eprintln!("warning: the credential travels without encryption to {base}");

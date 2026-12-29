@@ -57,7 +57,7 @@ crates/
   mcp/         serves the operations as tools
   diff/        compares two versions of an API and says what breaks
   skill/       writes a skill that teaches an agent to call the API with curl
-  cli/         the binary: `build`, `cli`, `mcp`, `skill`, `diff` and `update`
+  cli/         the binary: `build`, `cli`, `mcp`, `skill`, `diff`, `update` and `connect`
 ```
 
 The generators share only `spec` and `plan`, and never depend on each other. `mcp` and `app` make their
@@ -108,6 +108,13 @@ file to learn, and a path that would show the folders of the machine is not kept
 - A type that stops accepting or starts returning something is breaking, even if some languages would
   not notice it.
 - `action.yml` runs `update` on GitHub and keeps one pull request.
+
+**Agents.** They are users of the command line, so there is no MCP server to drive abracadapi itself.
+
+- `connect` without a document writes the skill of this program; with one, it adds the MCP server to the
+  settings of the project. It keeps what the person has there, and pins the version of abracadapi.
+- `--json` is one object per command. `diff` and `update` say `breaking`, `next_version` and `changes`.
+- A document at an address is saved by the commands that write, because `update` needs the old one.
 
 **Publishing.** `build --publish github` writes a workflow in the repository, and the repository and the
 licence in the package. It is only for who asks for it.
