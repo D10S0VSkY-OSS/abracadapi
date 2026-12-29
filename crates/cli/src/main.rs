@@ -1,26 +1,32 @@
 //! Turns an OpenAPI file into SDKs, a command line program, an MCP server or a skill for agents.
 
 mod app;
+mod connect;
 mod diff;
 mod mcp;
+mod outcome;
 mod output;
 mod publish;
 mod recipe;
 mod sdk;
 mod skill;
+mod source;
 mod update;
 
 use abracadapi_app::Embedded;
-use abracadapi_spec::{Api, Document};
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use std::{path::Path, process::ExitCode};
+use outcome::Outcome;
+use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    /// Give the result as JSON
+    #[arg(long, global = true)]
+    json: bool,
 }
 
 #[derive(Subcommand)]
@@ -35,6 +41,8 @@ enum Command {
     Diff(diff::Args),
     /// Write again all that this tool wrote in a folder, with the same options
     Update(update::Args),
+    /// Give the API to a coding agent, or teach it to use abracadapi
+    Connect(connect::Args),
     /// Serve the API as MCP tools over standard input and output
     Mcp(mcp::Args),
 }
@@ -43,24 +51,19 @@ fn main() -> Result<ExitCode> {
     if let Some(mut embedded) = Embedded::of_this_program()? {
         return abracadapi_app::run(&mut embedded, std::env::args_os());
     }
-    run(Cli::parse().command)?;
+    let cli = Cli::parse();
+    run(cli.command)?.print(cli.json);
     Ok(ExitCode::SUCCESS)
 }
 
-fn run(command: Command) -> Result<()> {
+fn run(command: Command) -> Result<Outcome> {
     match command {
         Command::Build(args) => sdk::run(&args),
         Command::Skill(args) => skill::run(&args),
-        Command::Mcp(args) => mcp::run(args),
+        Command::Mcp(args) => mcp::run(args).map(|()| Outcome::default()),
         Command::Cli(args) => app::run(args),
+        Command::Connect(args) => connect::run(&args),
         Command::Diff(args) => diff::run(&args),
         Command::Update(args) => update::run(&args),
     }
-}
-
-/// Reads the document and says on standard error what had to be left out.
-fn read(path: &Path) -> Result<Api> {
-    let api = Api::new(Document::read(path)?)?;
-    api.warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
-    Ok(api)
 }

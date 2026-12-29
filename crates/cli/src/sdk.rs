@@ -5,14 +5,15 @@ use anyhow::{Result, bail};
 use abracadapi_spec::Api;
 use clap::ValueEnum;
 
-use crate::{output, publish, recipe::Recipe};
+use crate::{outcome::Outcome, output, publish, recipe::Recipe, source};
+use serde_json::json;
 
 type Name = fn(&Api, Option<&str>) -> String;
 type Generate = fn(&Api, &str) -> BTreeMap<PathBuf, String>;
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// The OpenAPI document, in JSON or YAML
+    /// The OpenAPI document, in JSON or YAML: a file or an address
     document: PathBuf,
     /// The folder of the SDK: a new one, or one that this tool wrote before
     #[arg(long)]
@@ -37,11 +38,12 @@ pub enum Language {
     Rust,
 }
 
-pub fn run(args: &Args) -> Result<()> {
+pub fn run(args: &Args) -> Result<Outcome> {
+    let document = source::local(&args.document)?;
     let old = output::old_files(&args.out)?;
     let home = args.publish.home(&args.out)?;
     let license = args.publish.license.as_deref();
-    let mut api = crate::read(&args.document)?;
+    let mut api = source::read(&document)?;
     if api.operations.is_empty() {
         bail!("the document has no operations");
     }
@@ -83,7 +85,7 @@ pub fn run(args: &Args) -> Result<()> {
     let language = args.lang.to_possible_value();
     let language = language.as_ref().map_or("", |value| value.get_name());
     // With the name, so that a new title does not change it.
-    let recipe = Recipe::new("build", &args.document, &args.out)
+    let recipe = Recipe::new("build", &document, &args.out)
         .with("--lang", Some(language))
         .with("--package", Some(&package))
         .with("--package-version", args.package_version.as_deref())
@@ -94,11 +96,22 @@ pub fn run(args: &Args) -> Result<()> {
     let version = home.is_some().then_some(api.version.as_str());
     output::write(&args.out, &files, &old, &recipe, version)?;
     let (operations, count) = (api.operations.len(), files.len());
-    println!("{}: {operations} operations in {count} files", args.out.display());
-    if let Some(path) = workflow {
-        println!("{}: it publishes; its first lines say what to do once", path.display());
+    let mut text = format!("{}: {operations} operations in {count} files", args.out.display());
+    if let Some(path) = &workflow {
+        text.push_str(&format!(
+            "
+{}: it publishes; its first lines say what to do once",
+            path.display()
+        ));
     }
-    Ok(())
+    let data = json!({
+        "language": language,
+        "package": package,
+        "operations": operations,
+        "files": count,
+        "workflow": workflow.map(|path| path.to_string_lossy().into_owned()),
+    });
+    Ok(Outcome::written(&args.out, text, data))
 }
 
 /// `1.0` is `1.0.0`, and a version that is not made of numbers is the first one.

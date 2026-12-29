@@ -1,14 +1,21 @@
 //! What makes the output a module: `go.mod` and `README.md`.
 
-use abracadapi_plan::variable;
+use abracadapi_plan::{guide, variable};
 
 use crate::client::Client;
 
-pub fn files(client: &Client, module: &str) -> [(String, String); 2] {
+pub fn files(client: &Client, module: &str) -> [(String, String); 3] {
     [
         ("go.mod".to_owned(), format!("module {module}\n\ngo 1.24\n")),
+        ("AGENTS.md".to_owned(), agents(client)),
         ("README.md".to_owned(), readme(client, module)),
     ]
+}
+
+fn agents(client: &Client) -> String {
+    let find = "There is one file per group. To find an operation by its path: `grep -n '\"/items' *.go`. \
+                What it\n  takes is in the struct that ends in `Params`, next to it.";
+    guide(find, "`go vet ./...`", &variable(client.word, "token"))
 }
 
 fn readme(client: &Client, module: &str) -> String {

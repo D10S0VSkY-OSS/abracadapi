@@ -4,11 +4,12 @@ use abracadapi_app::Embedded;
 use abracadapi_plan::variable;
 use anyhow::{Context, Result, bail};
 
-use crate::recipe::Recipe;
+use crate::{outcome::Outcome, recipe::Recipe, source};
+use serde_json::json;
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// The OpenAPI document, in JSON or YAML
+    /// The OpenAPI document, in JSON or YAML: a file or an address
     document: PathBuf,
     /// The program to write, which also gives its name: `bin/shop`
     #[arg(long)]
@@ -24,8 +25,9 @@ pub struct Args {
     only: Vec<String>,
 }
 
-pub fn run(args: Args) -> Result<()> {
-    let mut api = crate::read(&args.document)?;
+pub fn run(args: Args) -> Result<Outcome> {
+    let document = source::local(&args.document)?;
+    let mut api = source::read(&document)?;
     let mut out = args.out;
     let name = out.file_stem().context("--out has to end in the name of the program")?;
     let name = name.to_string_lossy().into_owned();
@@ -35,7 +37,7 @@ pub fn run(args: Args) -> Result<()> {
     if out.exists() && !abracadapi_app::is_ours(&out) {
         bail!("{} is not a program of abracadapi: choose another name", out.display());
     }
-    let recipe = Recipe::new("cli", &args.document, &out)
+    let recipe = Recipe::new("cli", &document, &out)
         .with("--base-url", args.base_url.as_deref())
         .with_choice(&args.only, args.allow_write);
     let embedded = Embedded {
@@ -49,10 +51,14 @@ pub fn run(args: Args) -> Result<()> {
     // First, so that a wrong tag does not leave a program behind.
     let hidden = api.narrow(&embedded.only, embedded.allow_write)?;
     abracadapi_app::write(&out, &embedded)?;
-    println!("{}: {} operations", out.display(), api.operations.len());
-    println!("The credential goes in {}", variable(&embedded.name, "token"));
+    let (count, variable) = (api.operations.len(), variable(&embedded.name, "token"));
+    let mut text =
+        format!("{}: {count} operations\nThe credential goes in {variable}", out.display());
     if hidden > 0 {
-        println!("{hidden} operations that write were left out (--allow-write adds them)");
+        text.push_str(&format!(
+            "\n{hidden} operations that write were left out (--allow-write adds them)"
+        ));
     }
-    Ok(())
+    let data = json!({ "operations": count, "left_out": hidden, "variable": variable });
+    Ok(Outcome::written(&out, text, data))
 }

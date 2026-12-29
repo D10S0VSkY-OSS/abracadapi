@@ -15,7 +15,7 @@ abracadapi-plan.workspace = true
 abracadapi-spec.workspace = true
 base64 = "0.22"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset", "system-proxy", "multipart", "gzip", "form", "json"] }
-tokio = { version = "1", features = ["sync", "time"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [lints]
 workspace = true

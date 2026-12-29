@@ -1,5 +1,3 @@
-use std::{fs, io::Read, path::Path};
-
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
@@ -14,17 +12,6 @@ pub struct Document {
 
 impl Document {
     /// Reads a JSON or YAML file, or standard input when `path` is `-`.
-    pub fn read(path: &Path) -> Result<Self> {
-        let text = if path.as_os_str() == "-" {
-            let mut text = String::new();
-            std::io::stdin().read_to_string(&mut text)?;
-            text
-        } else {
-            fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?
-        };
-        Self::parse(&text).with_context(|| format!("cannot use {}", path.display()))
-    }
-
     pub fn parse(text: &str) -> Result<Self> {
         let text = text.trim_start_matches('\u{feff}');
         let root: Value = if text.trim_start().starts_with('{') {

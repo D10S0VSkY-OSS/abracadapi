@@ -1,16 +1,15 @@
 use std::{
     fs,
-    io::Read,
     path::{Path, PathBuf},
 };
 
 use abracadapi_app::{Embedded, is_ours};
-use abracadapi_diff::{compare, next_version, report};
-use abracadapi_spec::{Api, Document};
+use abracadapi_diff::{compare, next_version};
 use anyhow::{Context, Result, bail};
 use clap::Parser;
+use serde_json::json;
 
-use crate::{Cli, Command, output, recipe::clean};
+use crate::{Cli, Command, diff, outcome::Outcome, output, recipe::clean, source};
 
 /// Folders that never have anything to write again.
 const SKIPPED: [&str; 2] = ["node_modules", "target"];
@@ -20,7 +19,7 @@ pub struct Args {
     /// Where to look for SDKs, skills and programs, also inside its folders
     #[arg(default_value = ".")]
     folder: PathBuf,
-    /// The new version of the document, or `-` for standard input: it replaces the old one,
+    /// The new version of the document: a file, an address or `-` for standard input. It replaces the old one,
     /// and what changed is shown
     #[arg(long, value_name = "DOCUMENT")]
     from: Option<PathBuf>,
@@ -40,19 +39,27 @@ struct Written {
     options: Vec<String>,
 }
 
-pub fn run(args: &Args) -> Result<()> {
+pub fn run(args: &Args) -> Result<Outcome> {
     let mut found = Vec::new();
     find(&args.folder, &mut found)?;
     if found.is_empty() {
         bail!("there is nothing of abracadapi in {}", args.folder.display());
     }
-    if let Some(from) = &args.from {
-        replace(&mut found, from)?;
-    }
-    found.into_iter().try_for_each(|one| {
+    let from = args.from.as_deref();
+    let mut all = from.map(|from| replace(&mut found, from)).transpose()?.unwrap_or_default();
+    let mut written = Vec::new();
+    for one in found {
         let path = one.path.clone();
-        again(one).with_context(|| format!("cannot update {}", path.display()))
-    })
+        let done = again(one).with_context(|| format!("cannot update {}", path.display()))?;
+        let gap = if written.is_empty() && !all.text.is_empty() { "\n\n" } else { "\n" };
+        all.text = format!("{}{gap}{}", all.text, done.text).trim_start().to_owned();
+        written.push(done.data);
+    }
+    let mut data = if all.data.is_null() { json!({}) } else { all.data };
+    if let Some(data) = data.as_object_mut() {
+        data.insert("written".to_owned(), written.into());
+    }
+    Ok(Outcome { text: all.text, data })
 }
 
 fn find(path: &Path, found: &mut Vec<Written>) -> Result<()> {
@@ -91,31 +98,21 @@ fn written(path: &Path, words: Vec<String>) -> Option<Written> {
 
 /// Puts the new document in the place of the old one, says what changed and raises the
 /// version of the SDKs.
-fn replace(found: &mut [Written], from: &Path) -> Result<()> {
+fn replace(found: &mut [Written], from: &Path) -> Result<Outcome> {
     let mut documents: Vec<&Path> = found.iter().map(|one| one.document.as_path()).collect();
     documents.sort_unstable();
     documents.dedup();
     let [document] = documents[..] else {
         bail!("there are several documents: choose the folder of one of them");
     };
-    let text = match from.as_os_str() == "-" {
-        true => {
-            let mut text = String::new();
-            std::io::stdin().read_to_string(&mut text)?;
-            text
-        }
-        false => {
-            fs::read_to_string(from).with_context(|| format!("cannot read {}", from.display()))?
-        }
-    };
-    let new = Document::parse(&text).with_context(|| format!("cannot use {}", from.display()))?;
-    let new = Api::new(new)?;
+    let text = source::text(from)?;
+    let new = source::parse(&text, from)?;
     if new.operations.is_empty() {
         bail!("the new document has no operations");
     }
-    let old = Api::new(Document::read(document)?)?;
+    let old = source::parse(&source::text(document)?, document)?;
     let changes = compare(&old, &new);
-    println!("{}", report(&changes, &old.version, &new.version));
+    let outcome = diff::outcome(&changes, &old, &new);
     let said = (old.version != new.version).then_some(new.version.as_str());
     fs::write(document, text).with_context(|| format!("cannot write {}", document.display()))?;
     for one in found.iter_mut().filter(|one| one.command == "build") {
@@ -128,10 +125,10 @@ fn replace(found: &mut [Written], from: &Path) -> Result<()> {
         let version = next.map(|next| format!("{VERSION}{next}")).or(kept);
         one.options.extend(version);
     }
-    Ok(())
+    Ok(outcome)
 }
 
-fn again(one: Written) -> Result<()> {
+fn again(one: Written) -> Result<Outcome> {
     let start = ["abracadapi".to_owned(), one.command];
     let paths = [one.document.into_os_string(), "--out".into(), one.path.into_os_string()];
     let words = start.into_iter().chain(one.options).map(Into::into).chain(paths);

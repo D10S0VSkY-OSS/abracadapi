@@ -1,5 +1,6 @@
 //! What makes the output a project: `pyproject.toml` and `README.md`.
 
+use abracadapi_plan::guide;
 use abracadapi_spec::{Api, summary};
 
 use crate::{client::Client, resource::Resource, text::string};
@@ -24,7 +25,18 @@ pub fn files(
     vec![
         ("pyproject.toml".to_owned(), project),
         ("README.md".to_owned(), readme(&title, client, resources)),
+        ("AGENTS.md".to_owned(), agents(client)),
     ]
+}
+
+fn agents(client: &Client) -> String {
+    let package = &client.package;
+    let find = format!(
+        "`{package}/resources/` has one file per group. To find an operation by its path:\n  \
+         `grep -rn '\"/items' {package}/resources`. What it takes is in `{package}/params.py`, and what it \
+         returns\n  in `{package}/models.py`."
+    );
+    guide(&find, "`ty check` or `mypy`", &client.variable)
 }
 
 /// The version of the API when Python accepts it as a version.

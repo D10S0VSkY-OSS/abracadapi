@@ -1,8 +1,10 @@
 //! What makes the output a crate: `Cargo.toml` and `README.md`.
 
+use abracadapi_plan::guide;
+
 use crate::{client::Client, resource::Resource, text::string};
 
-pub fn files(version: &str, client: &Client, resources: &[Resource]) -> [(String, String); 2] {
+pub fn files(version: &str, client: &Client, resources: &[Resource]) -> [(String, String); 3] {
     let about = string(&format!("Rust client for {}", client.title));
     let manifest = format!(
         "[package]\nname = \"{}\"\nversion = \"{}\"\ndescription = {about}\nreadme = \"README.md\"\n\
@@ -14,7 +16,11 @@ pub fn files(version: &str, client: &Client, resources: &[Resource]) -> [(String
         client.package,
         semver(version),
     );
-    [("Cargo.toml".to_owned(), manifest), ("README.md".to_owned(), readme(client, resources))]
+    [
+        ("Cargo.toml".to_owned(), manifest),
+        ("AGENTS.md".to_owned(), agents(client)),
+        ("README.md".to_owned(), readme(client, resources)),
+    ]
 }
 
 /// The version of the API as Cargo takes it: `1.0` is `1.0.0`.
@@ -26,6 +32,13 @@ fn semver(text: &str) -> String {
         Some([major, minor, patch]) => format!("{major}.{minor}.{patch}"),
         _ => "0.1.0".to_owned(),
     }
+}
+
+fn agents(client: &Client) -> String {
+    let find = "`src/resources/` has one file per group. To find an operation by its path:\n  \
+                `grep -rn '\"/items' src/resources`. What it takes is in `src/params.rs`, and what it \
+                returns in\n  `src/models.rs`.";
+    guide(find, "`cargo check`", &client.variable)
 }
 
 fn readme(client: &Client, resources: &[Resource]) -> String {
