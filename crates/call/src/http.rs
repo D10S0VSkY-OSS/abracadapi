@@ -28,6 +28,8 @@ pub struct Settings {
     pub grant: Option<Grant>,
     pub timeout: Duration,
     pub user_agent: String,
+    /// Sent in every call, before those of the operation: `X-Tenant: a`.
+    pub headers: Vec<String>,
     /// Certificates in PEM to trust besides those of the system.
     pub certificates: Option<Vec<u8>>,
     /// The time limit is for each piece of the answer, and not for all of it.
@@ -66,6 +68,7 @@ pub struct Target {
     base: Url,
     credentials: Vec<(Auth, String)>,
     tokens: Option<Tokens>,
+    headers: HeaderMap,
     client: Client,
 }
 
@@ -108,7 +111,9 @@ impl Target {
             client = client.tls_certs_merge(all);
         }
         let tokens = settings.grant.map(|grant| Tokens::new(grant, &base)).transpose()?;
-        Ok(Self { base, credentials: settings.credentials, tokens, client: client.build()? })
+        let headers = settings.headers.iter().map(|line| header(line)).collect::<Result<_>>()?;
+        let (credentials, client) = (settings.credentials, client.build()?);
+        Ok(Self { base, credentials, tokens, headers, client })
     }
 
     /// Whether a credential would travel in the clear to another machine.
@@ -154,7 +159,10 @@ impl Target {
         let url = format!("{}{}", self.base.as_str().trim_end_matches('/'), request.path);
         let mut url = Url::parse(&url).context("the address of the call is not valid")?;
         let mut headers = self.sign(&mut url, token)?;
-        headers.insert(ACCEPT, HeaderValue::from_static("application/json, */*"));
+        headers.insert(ACCEPT, HeaderValue::from_static("application/json, */*;q=0.5"));
+        self.headers.iter().for_each(|(name, value)| {
+            headers.insert(name, value.clone());
+        });
         for (name, value) in &request.headers {
             // The name of a header comes from the document, and the value from outside.
             let name: HeaderName = name.parse().with_context(|| format!("header {name:?}"))?;
@@ -193,6 +201,14 @@ impl Target {
         }
         Ok(headers)
     }
+}
+
+fn header(line: &str) -> Result<(HeaderName, HeaderValue)> {
+    let pair = line.split_once(':').and_then(|(name, value)| {
+        Some((name.trim().parse().ok()?, HeaderValue::from_str(value.trim()).ok()?))
+    });
+    // The value may be a secret, so the message does not repeat it.
+    pair.context("a header is written as 'Name: value'")
 }
 
 pub(crate) fn is_local(url: &Url) -> bool {

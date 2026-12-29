@@ -10,7 +10,7 @@ use crate::value;
 
 /// Options that every command has. An argument of the API with one of these names
 /// gets `api-` in front.
-const OPTIONS: [&str; 9] = [
+const OPTIONS: [&str; 10] = [
     "help",
     "version",
     "body",
@@ -20,6 +20,7 @@ const OPTIONS: [&str; 9] = [
     "ca-cert",
     "allow-path-slashes",
     "scopes",
+    "header",
 ];
 
 /// One command, whose options are read only when they are needed.
@@ -133,6 +134,8 @@ fn common(api: &Api) -> Vec<Arg> {
             .default_value("60")
             .value_parser(clap::value_parser!(u64)),
         option("ca-cert", "FILE", "Certificates in PEM to trust besides those of the system"),
+        option("header", "HEADER", "A header to send, as in 'X-Tenant: a' (repeat it for more)")
+            .action(ArgAction::Append),
         option("output", "FILE", "Write the answer in a file").short('o'),
         option("allow-path-slashes", "", "Let a path value contain slashes, as in src/main.rs")
             .action(ArgAction::SetTrue),

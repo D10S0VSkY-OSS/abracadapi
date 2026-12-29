@@ -31,6 +31,9 @@ pub struct Args {
     /// Seconds to wait for each answer
     #[arg(long, default_value_t = 60)]
     timeout: u64,
+    /// A header for every call, as in 'X-Tenant: a' (repeat it for more)
+    #[arg(long, value_name = "HEADER")]
+    header: Vec<String>,
     /// Certificates in PEM to trust besides those of the system
     #[arg(long, value_name = "FILE")]
     ca_cert: Option<PathBuf>,
@@ -52,6 +55,7 @@ pub fn run(args: Args) -> Result<()> {
         timeout: Duration::from_secs(args.timeout),
         base_url: base.clone(),
         certificates,
+        headers: args.header,
         ..Settings::from_env(&api, VARIABLES)
     })?;
     if target.is_exposed() {

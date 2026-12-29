@@ -79,8 +79,11 @@ async fn call(
         .transpose()?;
     let is_stream = entry.operation().reply.kind == ReplyKind::Events;
     settings.is_stream = is_stream;
-    if let (Some(grant), true) = (&mut settings.grant, api.oauth.is_some()) {
-        grant.scopes = text("scopes").unwrap_or_default();
+    settings.headers = given.get_many("header").into_iter().flatten().cloned().collect();
+    // Without OAuth the command has no such option.
+    let scopes = api.oauth.as_ref().and_then(|_| text("scopes"));
+    if let Some((grant, scopes)) = settings.grant.as_mut().zip(scopes) {
+        grant.scopes = scopes;
     }
     let has_credentials = !settings.credentials.is_empty() || settings.grant.is_some();
     let target = Target::new(settings)?;

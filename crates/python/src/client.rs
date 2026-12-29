@@ -147,7 +147,17 @@ impl<'a> Client<'a> {
             format!("``{}`` ({}{is_pair})", one.name, variable(&self.package, &one.name))
         };
         let all: Vec<String> = credentials(self.api).iter().map(one).collect();
-        format!("Credentials, or the variables that have them: {}.", all.join(", "))
+        let oauth = match self.api.oauth {
+            Some(_) => {
+                let [id, secret] =
+                    ["client_id", "client_secret"].map(|option| variable(&self.package, option));
+                format!(
+                    " ``client_id`` ({id}) and ``client_secret`` ({secret}) are changed for a token."
+                )
+            }
+            None => String::new(),
+        };
+        format!("Credentials, or the variables that have them: {}.{oauth}", all.join(", "))
     }
 
     pub fn write_init(&self) -> String {

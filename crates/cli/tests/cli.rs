@@ -92,9 +92,14 @@ fn a_client_id_is_changed_for_a_token() {
     let program = write(BANK, &folder, "bank", &[]);
     let token = Reply::ok("{\"access_token\":\"t1\",\"expires_in\":60}");
     let (url, requests) = shop(vec![token, Reply::ok("{}")]);
-    let variables =
-        [("BANK_CLIENT_ID", "me"), ("BANK_CLIENT_SECRET", "s3cret"), ("BANK_APP_KEY", "k")];
-    let words = ["accounts", "get-me", "--scopes", "read", "--base-url", &url];
+    let variables = [
+        ("BANK_CLIENT_ID", "me"),
+        ("BANK_CLIENT_SECRET", "s3cret"),
+        ("BANK_SCOPES", "read"),
+        ("BANK_APP_KEY", "k"),
+    ];
+    let words = ["accounts", "get-me", "--base-url", &url];
+    let words = [&words[..], &["--header", "X-Tenant: a"]].concat();
     let (is_ok, _, errors) = run(&program, &words, &variables);
     assert!(is_ok, "{errors}");
     let asked = requests.recv().unwrap();
@@ -103,6 +108,7 @@ fn a_client_id_is_changed_for_a_token() {
     let call = requests.recv().unwrap();
     assert!(call.starts_with("GET /me?key=k "), "{call}");
     assert!(call.contains("authorization: Bearer t1"), "{call}");
+    assert!(call.contains("x-tenant: a"), "{call}");
 }
 
 #[test]

@@ -115,8 +115,11 @@ pub fn fixed_parts(path: &str) -> Vec<&str> {
     parts.skip_while(|part| *part == "api" || is_version(part)).collect()
 }
 
-/// `v1`, `v2.1`
+/// `v1`, `v2.1`, `2015-03-31`
 pub fn is_version(part: &str) -> bool {
     let number = part.strip_prefix('v').unwrap_or_default();
-    number.starts_with(|c: char| c.is_ascii_digit())
+    let is_date = part.len() == 10
+        && part.split('-').map(str::len).eq([4, 2, 2])
+        && part.chars().all(|c| c.is_ascii_digit() || c == '-');
+    is_date || number.starts_with(|c: char| c.is_ascii_digit())
 }
