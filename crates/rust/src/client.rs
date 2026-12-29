@@ -131,17 +131,19 @@ impl<'a> Client<'a> {
         out + OPTIONS
     }
 
-    pub fn write_lib(&self) -> String {
+    pub fn write_lib(&self, is_recursive: bool) -> String {
         let class = &self.class;
+        // `cargo doc` goes down through the types, and some APIs have long circles.
+        let limit = if is_recursive { "#![recursion_limit = \"256\"]\n" } else { "" };
         let about = [
             format!("Rust client for {}.", self.title.trim_end_matches('.')),
             format!(
-                "Start with [`{class}::builder`]. The operations are functions of its groups; what they \
-                     take is in [`params`] and what they return in [`models`]."
+                "Start with `{class}::builder`. The operations are functions of its groups; what \
+                 they take is in `params` and what they return in `models`."
             ),
         ];
         format!(
-            "{}\n#![forbid(unsafe_code)]\n\nmod client;\npub mod http;\npub mod models;\npub mod params;\n\
+            "{}\n#![forbid(unsafe_code)]\n{limit}\nmod client;\npub mod http;\npub mod models;\npub mod params;\n\
              pub mod resources;\n\n{}\
              pub use http::{{ApiError, Error, Events, File, Form, Page, Result}};\npub use reqwest;\n",
             comment(&about, "//!"),
