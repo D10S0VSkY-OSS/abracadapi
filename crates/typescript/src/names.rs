@@ -142,5 +142,5 @@ pub fn of_params() -> Scope {
 /// The options of a client that are not a credential.
 pub fn of_options() -> Scope {
     let own = ["baseUrl", "timeout", "maxRetries", "headers", "fetch"];
-    Scope::new(&[&own, &["clientId", "clientSecret", "scopes", "tokenUrl"]])
+    Scope::new(&[&own, &["clientId", "clientSecret", "scopes", "tokenUrl", "idempotencyHeader"]])
 }

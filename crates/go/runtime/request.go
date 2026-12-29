@@ -20,6 +20,8 @@ type request struct {
 	cookies     []pair
 	contentType string
 	body        []byte
+	// key is the header that lets the API know a call that it has already done.
+	key string
 	// url is the whole address, for the next page of a list.
 	url      *url.URL
 	isStream bool

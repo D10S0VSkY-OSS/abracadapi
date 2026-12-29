@@ -2,11 +2,15 @@ package sdk
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"math/rand/v2"
+	"fmt"
+	mathrand "math/rand/v2"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -54,10 +58,14 @@ func (r *request) open(ctx context.Context) (*answer, error) {
 	if r.err != nil {
 		return nil, r.err
 	}
+	r = r.keyed()
 	for attempt := 0; ; attempt++ {
 		got, err := r.api.signed(ctx, r)
 		wait, isLast := r.wait(attempt, got, err)
 		if ctx.Err() != nil || isLast {
+			if err == nil {
+				got.leave(ctx)
+			}
 			return checked(got, err)
 		}
 		timer := time.NewTimer(wait)
@@ -68,6 +76,23 @@ func (r *request) open(ctx context.Context) (*answer, error) {
 			return nil, failure(ctx, ctx.Err())
 		}
 	}
+}
+
+// keyed is the request with its key, which has to be the same in every attempt.
+func (r *request) keyed() *request {
+	keyed := *r
+	if keyed.key == "" && (r.method == http.MethodPost || r.method == http.MethodPatch) {
+		keyed.key = r.api.keyName
+	}
+	isKey := func(one pair) bool { return strings.EqualFold(one.name, keyed.key) }
+	if keyed.key != "" && !slices.ContainsFunc(r.headers, isKey) {
+		id := make([]byte, 16)
+		_, _ = rand.Read(id) // It never fails.
+		id[6], id[8] = id[6]&0x0f|0x40, id[8]&0x3f|0x80
+		text := fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+		keyed.headers = append(slices.Clone(r.headers), pair{keyed.key, text})
+	}
+	return &keyed
 }
 
 func checked(got *answer, err error) (*answer, error) {
@@ -110,7 +135,7 @@ func (c *connection) sign(ctx context.Context, call *request, fresh []credential
 // wait is the time before trying again. The last attempt has none.
 func (r *request) wait(attempt int, got *answer, err error) (time.Duration, bool) {
 	isRefused := err == nil && got.StatusCode == http.StatusTooManyRequests
-	if attempt >= r.api.retries || (!isRepeatable(r.method) && !isRefused) {
+	if attempt >= r.api.retries || (r.key == "" && !isRepeatable(r.method) && !isRefused) {
 		return 0, true
 	}
 	if err != nil {
@@ -140,5 +165,5 @@ func isRepeatable(method string) bool {
 
 func backoff(attempt int) time.Duration {
 	wait := min(500*time.Millisecond<<min(attempt, 10), 8*time.Second)
-	return time.Duration(float64(wait) * (0.75 + rand.Float64()/2))
+	return time.Duration(float64(wait) * (0.75 + mathrand.Float64()/2))
 }

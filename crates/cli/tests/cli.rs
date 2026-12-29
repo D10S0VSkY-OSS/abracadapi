@@ -62,8 +62,19 @@ fn a_file_is_uploaded_with_its_name() {
     let file = folder.path().join("cat.png");
     std::fs::write(&file, "meow").unwrap();
     let photo = format!("@{}", file.display());
-    let words =
-        ["items", "upload-photo", "7", "--file", &photo, "--note", "hi", "--base-url", &url];
+    let words = [
+        "items",
+        "upload-photo",
+        "7",
+        "--file",
+        &photo,
+        "--note",
+        "hi",
+        "--idempotency-key",
+        "k",
+        "--base-url",
+        &url,
+    ];
     let (is_ok, _, errors) = run(&program, &words, &[]);
     assert!(is_ok, "{errors}");
     let request = requests.recv().unwrap();

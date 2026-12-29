@@ -24,7 +24,8 @@ pub struct Method<'a> {
 
 impl<'a> Method<'a> {
     pub fn new(name: String, named: Named<'a>, group: &str, types: &mut Types) -> Self {
-        let plan = Plan::new(types.doc(), named);
+        let mut plan = Plan::new(types.doc(), named);
+        let key = plan.take_key();
         let operation = plan.operation;
         let class = format!("{group}{}", names::class(&name));
         for name in ["Call", "Method", "Result"] {
@@ -32,7 +33,10 @@ impl<'a> Method<'a> {
         }
         let (returns, send) = write_reply(&plan.reply, &format!("{class}Reply"), types);
         let inputs = Inputs::new(&plan, &class, &format!("{group}::{name}"), types);
-        let values = write_values(&inputs, types) + &body::write(&inputs, &plan, types);
+        let key = key.map(|name| layout::call(8, "call.idempotent", &[string(&name)], ";"));
+        let values = write_values(&inputs, types)
+            + &key.unwrap_or_default()
+            + &body::write(&inputs, &plan, types);
         let head = layout::signature(
             4,
             &format!("pub async fn {name}"),

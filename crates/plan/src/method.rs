@@ -89,6 +89,18 @@ impl<'a> Method<'a> {
         });
         Self { name, operation, arguments, reply: reply(doc, operation), body_is_open }
     }
+
+    /// The header with a key that makes the call safe to repeat, if the operation has one.
+    /// An SDK writes it when the person does not, so it stops being required.
+    pub fn take_key(&mut self) -> Option<String> {
+        let is_key = |one: &&mut Argument| {
+            matches!(one.place, Place::In(Location::Header, _))
+                && one.wire.to_ascii_lowercase().ends_with("idempotency-key")
+        };
+        let key = self.arguments.iter_mut().find(is_key)?;
+        key.required = false;
+        Some(key.wire.clone())
+    }
 }
 
 /// The fields of a type that is an object, by name or written there.

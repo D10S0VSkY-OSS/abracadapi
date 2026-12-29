@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -146,6 +147,41 @@ func TestOnlySafeCallsAreRepeated(t *testing.T) {
 		equal(t, errors.Is(err, shop.ErrServer), true)
 		equal(t, len(a.calls), 4)
 	})
+}
+
+func TestACallWithAKeyIsRepeatedWithTheSameOne(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := always(503, "")
+		client := newShop(t, a, shop.WithMaxRetries(1), shop.WithIdempotencyHeader("Idempotency-Key"))
+		photo := shop.ItemsUploadPhotoParams{File: shop.Upload{Name: "a", Content: strings.NewReader("x")}}
+		_ = client.Items.UploadPhoto(t.Context(), "1", photo)
+		_ = client.Items.UploadPhoto(t.Context(), "1", photo)
+		photo.IdempotencyKey = shop.Some("mine")
+		_ = client.Items.UploadPhoto(t.Context(), "1", photo)
+		_, _ = client.Items.Create(t.Context(), shop.ItemsCreateParams{Kind: "toy"})
+		equal(t, len(a.calls), 8)
+		key := func(at int) string { return a.calls[at].Header.Get("Idempotency-Key") }
+		equal(t, len(key(0)), 36)
+		equal(t, key(1), key(0))
+		equal(t, key(2) == key(0), false)
+		equal(t, key(4)+key(5), "minemine")
+		equal(t, len(key(6)), 36)
+		equal(t, key(7), key(6))
+	})
+}
+
+func TestTheOriginalResponseIsThere(t *testing.T) {
+	var response *http.Response
+	ctx := shop.WithResponse(t.Context(), &response)
+	_, err := newShop(t, always(200, toy, "X-Id", "7")).Items.Get(ctx, "1")
+	check(t, err)
+	equal(t, response.Header.Get("X-Id"), "7")
+	body, err := io.ReadAll(response.Body)
+	check(t, err)
+	equal(t, string(body), toy)
+	_, err = newShop(t, always(404, "")).Items.Get(ctx, "1")
+	equal(t, errors.Is(err, shop.ErrNotFound), true)
+	equal(t, response.StatusCode, 404)
 }
 
 func TestTheServerSaysHowLongToWait(t *testing.T) {

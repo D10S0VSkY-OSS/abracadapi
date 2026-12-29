@@ -17,13 +17,14 @@ use abracadapi_spec::Api;
 use classes::{Classes, Side};
 
 /// The parts of the SDK that do not depend on the API.
-const RUNTIME: [(&str, &str); 8] = [
+const RUNTIME: [(&str, &str); 9] = [
     ("_async.py", include_str!("../runtime/_async.py")),
     ("_base.py", include_str!("../runtime/_base.py")),
     ("_errors.py", include_str!("../runtime/_errors.py")),
     ("_events.py", include_str!("../runtime/_events.py")),
     ("_oauth.py", include_str!("../runtime/_oauth.py")),
     ("_pages.py", include_str!("../runtime/_pages.py")),
+    ("_responses.py", include_str!("../runtime/_responses.py")),
     ("_sync.py", include_str!("../runtime/_sync.py")),
     ("_values.py", include_str!("../runtime/_values.py")),
 ];

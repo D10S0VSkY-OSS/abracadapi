@@ -10,7 +10,7 @@ pub fn files(version: &str, client: &Client, resources: &[Resource]) -> [(String
          reqwest = {{ version = \"0.13\", default-features = false, features = [\n    \
          \"gzip\",\n    \"http2\",\n    \"multipart\",\n    \"rustls\",\n    \"system-proxy\",\n] }}\n\
          serde = {{ version = \"1\", features = [\"derive\"] }}\nserde_json = \"1\"\n\
-         tokio = {{ version = \"1\", default-features = false, features = [\"sync\", \"time\"] }}\n",
+         tokio = {{ version = \"1\", default-features = false, features = [\"rt\", \"sync\", \"time\"] }}\n",
         client.package,
         semver(version),
     );

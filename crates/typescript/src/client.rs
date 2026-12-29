@@ -127,6 +127,10 @@ impl<'a> Client<'a> {
              \t/** How many times a safe call is tried again: 2 by default. */\n\
              \tmaxRetries?: number;\n\
              \t/** More headers for every call. */\n\theaders?: Dict<string>;\n\
+             \t/** The header with a random key in each POST and PATCH, such as `Idempotency-Key`,\n\
+             \t * for an API that has one and does not say so in its document. With it, those\n\
+             \t * calls are tried again too. */\n\
+             \tidempotencyHeader?: string;\n\
              \t/** Another `fetch`, for a proxy, a private certificate or a test. */\n\
              \tfetch?: Fetch;\n}}\n",
             comment(&[about], 1)
@@ -163,7 +167,7 @@ impl<'a> Client<'a> {
             "\t\tconst client = new Connection({{\n\t\t\tbaseUrl: options.baseUrl{default},\n\
              \t\t\tcredentials: [\n{credentials}\t\t\t],\n{oauth}\
              \t\t\ttimeout: options.timeout,\n\t\t\tmaxRetries: options.maxRetries,\n\
-             \t\t\theaders: options.headers,\n\t\t\tfetch: options.fetch,\n\t\t}});\n"
+             \t\t\theaders: options.headers,\n\t\t\tidempotencyHeader: options.idempotencyHeader,\n\t\t\tfetch: options.fetch,\n\t\t}});\n"
         )
     }
 

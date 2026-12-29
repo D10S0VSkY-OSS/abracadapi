@@ -1,18 +1,20 @@
 //! Sends a call, and sends it again when that is safe.
 
 use std::{
+    borrow::Cow,
     hash::{BuildHasher, Hasher, RandomState},
     time::Duration,
 };
 
-use reqwest::{Method, StatusCode, header::RETRY_AFTER};
+use reqwest::{StatusCode, header::RETRY_AFTER};
 
-use super::{Answer, Call, Error, Http, Place, Result};
+use super::{Answer, Call, Error, Http, Place, Result, response};
 
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
 impl Http {
     pub(super) async fn repeat(&self, call: &Call, is_stream: bool) -> Result<Answer> {
+        let call = &*self.keyed(call);
         let mut attempt = 0;
         let mut is_renewed = false;
         loop {
@@ -23,11 +25,28 @@ impl Http {
                 continue;
             }
             let Some(wait) = self.wait(call, attempt, &sent) else {
+                sent.iter().for_each(response::keep);
                 return sent;
             };
             tokio::time::sleep(wait).await;
             attempt += 1;
         }
+    }
+
+    /// The call with its key, which has to be the same in every attempt.
+    fn keyed<'a>(&self, call: &'a Call) -> Cow<'a, Call> {
+        let is_change = ["POST", "PATCH"].contains(&call.method.as_str());
+        let general = self.0.idempotency_header.as_ref().filter(|_| is_change);
+        let Some(name) = call.key.as_ref().or(general) else {
+            return Cow::Borrowed(call);
+        };
+        let mut keyed = call.clone();
+        keyed.key = Some(name.clone());
+        let is_key = |(header, _): &(String, String)| header.eq_ignore_ascii_case(name);
+        if !call.headers.iter().any(is_key) {
+            keyed.headers.push((name.clone(), uuid()));
+        }
+        Cow::Owned(keyed)
     }
 
     /// A credential that changes: from a function of the person, or from OAuth.
@@ -63,12 +82,12 @@ impl Http {
         }
         let answer = match sent {
             Ok(answer) => answer,
-            Err(Error::Connection(_)) if is_repeatable(&call.method) => {
+            Err(Error::Connection(_)) if is_repeatable(call) => {
                 return Some(backoff(attempt));
             }
             Err(_) => return None,
         };
-        let is_safe = is_repeatable(&call.method) || answer.status.as_u16() == 429;
+        let is_safe = is_repeatable(call) || answer.status.as_u16() == 429;
         if !is_safe || !matches!(answer.status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504) {
             return None;
         }
@@ -81,15 +100,32 @@ impl Http {
     }
 }
 
-fn is_repeatable(method: &Method) -> bool {
-    ["GET", "HEAD", "OPTIONS", "PUT", "DELETE"].contains(&method.as_str())
+fn is_repeatable(call: &Call) -> bool {
+    let is_safe = ["GET", "HEAD", "OPTIONS", "PUT", "DELETE"].contains(&call.method.as_str());
+    is_safe || call.key.is_some()
+}
+
+/// Each new state of the standard library has its own random keys.
+fn random() -> u64 {
+    RandomState::new().build_hasher().finish()
+}
+
+/// It only has to be different each time: it is not a secret.
+fn uuid() -> String {
+    let (one, two) = (random(), random());
+    format!(
+        "{:08x}-{:04x}-4{:03x}-a{:03x}-{:012x}",
+        one >> 32,
+        one >> 16 & 0xffff,
+        one & 0xfff,
+        two >> 48 & 0xfff,
+        two & 0xffff_ffff_ffff
+    )
 }
 
 /// Half a second, then twice as much each time, a bit more or less so that many
 /// clients do not come back together.
 fn backoff(attempt: u32) -> Duration {
     let base = 500 << attempt.min(4);
-    // Each new state of the standard library has its own random keys.
-    let random = RandomState::new().build_hasher().finish();
-    Duration::from_millis(base * (750 + random % 500) / 1000)
+    Duration::from_millis(base * (750 + random() % 500) / 1000)
 }

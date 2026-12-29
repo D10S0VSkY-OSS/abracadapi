@@ -193,6 +193,7 @@ fn write_call(method: &Method) -> String {
             ));
         }
     }
+    parts.extend(method.key.as_ref().map(|name| format!("key={}", string(name))));
     parts.extend(write_body(method));
     let line = parts.join(", ");
     if line.len() < 75 && !line.contains('\n') {

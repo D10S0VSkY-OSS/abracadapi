@@ -145,7 +145,7 @@ impl<'a> Client<'a> {
         format!(
             "{}\n#![forbid(unsafe_code)]\n{limit}\nmod client;\npub mod http;\npub mod models;\npub mod params;\n\
              pub mod resources;\n\n{}\
-             pub use http::{{ApiError, Error, Events, File, Form, Page, Result}};\npub use reqwest;\n",
+             pub use http::{{ApiError, Error, Events, File, Form, Page, Result, with_response}};\npub use reqwest;\n",
             comment(&about, "//!"),
             layout::export("client", class, &format!("{class}Builder"))
         )
@@ -248,6 +248,14 @@ const OPTIONS: &str = "    /// Another address for the API.
     /// A header for every call.
     pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.settings.headers.push((name.into(), value.into()));
+        self
+    }
+
+    /// The header with a random key in each POST and PATCH, such as `Idempotency-Key`, for
+    /// an API that has one and does not say so in its document. With it, those calls are
+    /// tried again too.
+    pub fn idempotency_header(mut self, name: impl Into<String>) -> Self {
+        self.settings.idempotency_header = Some(name.into());
         self
     }
 

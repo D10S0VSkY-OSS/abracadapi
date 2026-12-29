@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, Literal
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import httpx
 from pydantic import TypeAdapter, ValidationError
@@ -25,6 +26,7 @@ type Place = Literal["bearer", "basic", "header", "query", "cookie"]
 type Credential = tuple[Place, str, str | None]
 
 _REPEATABLE = {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}
+_KEYED = {"POST", "PATCH"}
 _TEMPORARY = {408, 429, 500, 502, 503, 504}
 _LONGEST_WAIT = 60.0
 MAX_REDIRECTS = 5
@@ -42,6 +44,8 @@ class Call:
     body: Any = values.OMIT
     kind: Kind = "json"
     content_type: str = "application/json"
+    # The header with the key that lets the API know a call that it has already done.
+    key: str | None = None
     # The whole address, for the next page of a list.
     url: httpx.URL | None = None
 
@@ -57,6 +61,7 @@ class Base:
         grant: Grant | None,
         max_retries: int,
         headers: Mapping[str, str] | None,
+        idempotency_header: str | None,
     ) -> None:
         """``places`` says where each secret goes and the variable that has it when the
         person does not give it."""
@@ -68,11 +73,21 @@ class Base:
         self._grant = grant
         self._max_retries = max_retries
         self._headers = dict(headers or {})
+        self._idempotency_header = idempotency_header
 
     def _given(self, secret: str) -> Credential:
         """A secret of the moment, in the place of the first credential."""
         place, name, _ = self._credentials[0]
         return place, name, secret
+
+    def _keyed(self, call: Call) -> Call:
+        """The call with its key, which has to be the same in every attempt."""
+        name = call.key or (self._idempotency_header if call.method in _KEYED else None)
+        if name is None:
+            return call
+        if any(header.lower() == name.lower() for header, _ in call.headers):
+            return replace(call, key=name)
+        return replace(call, key=name, headers=[*call.headers, (name, str(uuid4()))])
 
     def _arguments(self, call: Call, fresh: Credential | None = None) -> dict[str, Any]:
         """The arguments of ``httpx.Client.build_request``. ``fresh`` goes before the
@@ -105,7 +120,8 @@ class Base:
     def _wait(self, call: Call, attempt: int, response: httpx.Response | None) -> float | None:
         """Seconds before trying again, or ``None`` to give up."""
         refused = response is not None and response.status_code == 429
-        if attempt >= self._max_retries or not (call.method in _REPEATABLE or refused):
+        safe = call.method in _REPEATABLE or call.key is not None or refused
+        if attempt >= self._max_retries or not safe:
             return None
         if response is None:
             return _backoff(attempt)
