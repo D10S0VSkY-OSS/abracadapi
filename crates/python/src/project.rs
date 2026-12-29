@@ -49,6 +49,8 @@ fn readme(title: &str, client: &Client, resources: &[Resource]) -> String {
          async with Async{class}() as client:\n    result = await client.{example}\n```\n\n\
          - Lists that come in pages: `for item in result` goes through all of them; `result.items` is only the first.\n\
          - Errors: `NotFound`, `TooManyRequests` and the rest are `{package}.ApiError`.\n\
-         - Calls that are safe to repeat are tried again, twice by default (`max_retries`).\n"
+         - Calls that are safe to repeat are tried again, twice by default (`max_retries`). A POST is safe when it\n  \
+         carries an idempotency key: it is sent by itself if the document has one, or with `idempotency_header`.\n\
+         - The original responses: `with record_responses() as responses:`, from the same package.\n"
     )
 }

@@ -1,0 +1,24 @@
+# 1. crates.io only trusts crates that exist, so the first version goes by hand, in {folder}:
+#    cargo login && cargo publish
+# 2. Then, in the settings of the crate on crates.io, add GitHub as trusted publisher.
+#    Repository: {repository}. Workflow: {file}. No environment.
+===
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo publish --dry-run
+===
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: "{folder}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      # The other job has compiled it, without the permission to publish.
+      - run: cargo publish --no-verify
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

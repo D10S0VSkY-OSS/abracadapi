@@ -18,6 +18,7 @@ type settings struct {
 	timeout time.Duration
 	retries int
 	headers []pair
+	keyName string
 	http    *http.Client
 }
 
@@ -46,6 +47,13 @@ func WithMaxRetries(retries int) Option {
 // WithHeader adds a header to every request.
 func WithHeader(name, value string) Option {
 	return func(s *settings) { s.headers = append(s.headers, pair{name, value}) }
+}
+
+// WithIdempotencyHeader sends a random key in this header, such as Idempotency-Key, in
+// each POST and PATCH, for an API that has one and does not say so in its document. With
+// it, those calls are tried again too.
+func WithIdempotencyHeader(name string) Option {
+	return func(s *settings) { s.keyName = name }
 }
 
 // WithHTTPClient sends the requests with this client, for a proxy or other

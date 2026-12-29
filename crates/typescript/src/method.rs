@@ -29,6 +29,8 @@ pub struct Method<'a> {
     pub name: String,
     operation: &'a Operation,
     plan_is_open: bool,
+    /// The header that makes it safe to repeat.
+    key: Option<String>,
     reply: Reply,
     path: Vec<Given>,
     params: Vec<Given>,
@@ -38,7 +40,8 @@ pub struct Method<'a> {
 
 impl<'a> Method<'a> {
     pub fn new(name: String, named: Named<'a>, group: &str, types: &mut Types) -> Self {
-        let plan = Plan::new(types.doc, named);
+        let mut plan = Plan::new(types.doc, named);
+        let key = plan.take_key();
         let operation = plan.operation;
         let (in_path, params): (Vec<_>, Vec<_>) =
             plan.arguments.into_iter().partition(Argument::is_in_path);
@@ -60,7 +63,7 @@ impl<'a> Method<'a> {
         let params_type = (!params.is_empty())
             .then(|| types.unique(&format!("{group}{}Params", pascal(&name)), &place));
         let plan_is_open = plan.body_is_open;
-        Self { name, operation, plan_is_open, reply: plan.reply, path, params, params_type }
+        Self { name, operation, plan_is_open, key, reply: plan.reply, path, params, params_type }
     }
 
     /// The types that the method needs and its code.

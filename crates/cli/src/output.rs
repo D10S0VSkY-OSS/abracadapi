@@ -47,6 +47,7 @@ pub fn write(
     files: &BTreeMap<PathBuf, String>,
     old: &[PathBuf],
     recipe: &Recipe,
+    version: Option<&str>,
 ) -> Result<()> {
     for (name, text) in files {
         let path = out.join(name);
@@ -59,7 +60,11 @@ pub fn write(
     }
     // With the same bars in every system, so that the file does not change with it.
     let names = files.keys().map(|name| name.to_string_lossy().replace('\\', "/"));
-    let mark = json!({ "recipe": recipe.words(), "files": names.collect::<Vec<_>>() });
+    let mut mark = json!({ "recipe": recipe.words(), "files": names.collect::<Vec<_>>() });
+    if let (Some(all), Some(version)) = (mark.as_object_mut(), version) {
+        // What the workflow that publishes reads.
+        all.insert("version".to_owned(), version.into());
+    }
     fs::write(out.join(MARKER), format!("{mark:#}\n"))?;
     Ok(())
 }

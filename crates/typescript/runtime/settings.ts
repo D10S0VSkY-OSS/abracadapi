@@ -13,6 +13,9 @@ export interface CallOptions {
 	timeout?: number;
 	/** More headers. */
 	headers?: Dict<string>;
+	/** Receives the last response of each call, also of those that end in an error, to
+	 * read its status and its headers. Its content is already read. */
+	onResponse?: (response: Response) => void;
 }
 
 /** A token, or a function that gives a fresh one for each call. */
@@ -45,6 +48,7 @@ export interface Settings {
 	timeout: number | undefined;
 	maxRetries: number | undefined;
 	headers: Dict<string> | undefined;
+	idempotencyHeader: string | undefined;
 	fetch: Fetch | undefined;
 }
 

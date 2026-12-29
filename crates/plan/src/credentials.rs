@@ -14,7 +14,8 @@ pub struct Named<'a> {
 /// and a client sends all those that it has.
 pub fn credentials(api: &Api) -> Vec<Named<'_>> {
     let options = ["base_url", "timeout", "max_retries", "headers", "client", "http_client"];
-    let mut scope = Scope::new(&[&options, &["client_id", "client_secret", "scopes", "token_url"]]);
+    let of_oauth = ["client_id", "client_secret", "scopes", "token_url"];
+    let mut scope = Scope::new(&[&options, &of_oauth, &["idempotency_header"]]);
     let mut all = Vec::new();
     for (at, credential) in api.credentials.iter().enumerate() {
         let name = if at == 0 { "token".to_owned() } else { snake(&credential.name) };

@@ -13,7 +13,7 @@ import {
 import type { Grant } from "./oauth.js";
 import { nextLink, Page } from "./pages.js";
 import { type Call, prepare, type Secret } from "./request.js";
-import { sleep, waitBefore } from "./retry.js";
+import { keyed, sleep, waitBefore } from "./retry.js";
 import {
 	type CallOptions,
 	type Credential,
@@ -30,6 +30,7 @@ export class Connection {
 	readonly #timeout: number;
 	readonly #maxRetries: number;
 	readonly #headers: Dict<string>;
+	readonly #idempotencyHeader: string | undefined;
 	readonly #fetch: Fetch;
 
 	constructor(settings: Settings) {
@@ -44,6 +45,7 @@ export class Connection {
 		this.#timeout = settings.timeout ?? 60_000;
 		this.#maxRetries = settings.maxRetries ?? 2;
 		this.#headers = settings.headers ?? {};
+		this.#idempotencyHeader = settings.idempotencyHeader;
 		this.#fetch = settings.fetch ?? ((url, init) => fetch(url, init));
 	}
 
@@ -120,16 +122,21 @@ export class Connection {
 
 	async #send<T>(
 		options: CallOptions,
-		call: Call,
+		first: Call,
 		read: Read<T>,
 	): Promise<Answer<T>> {
+		const call = keyed(first, this.#idempotencyHeader, options.headers);
 		for (let attempt = 0; ; attempt += 1) {
 			const answer = await this.#renewing(options, call, read);
 			if (!("error" in answer)) {
+				options.onResponse?.(answer.response);
 				return answer;
 			}
-			const wait = waitBefore(call.method, attempt, answer.response);
+			const wait = waitBefore(call, attempt, answer.response);
 			if (wait === undefined || attempt >= this.#maxRetries) {
+				if (answer.response) {
+					options.onResponse?.(answer.response);
+				}
 				throw answer.error;
 			}
 			await sleep(wait, options.signal);

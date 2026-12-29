@@ -147,6 +147,42 @@ test("only safe calls are repeated", async () => {
 	]);
 });
 
+test("a call with a key is repeated with the same one", async () => {
+	const answers = Array.from({ length: 10 }, (_, at) =>
+		at % 2 === 0 ? reply(null, 503, NOW) : reply(TOY),
+	);
+	const next = (): Response => answers.shift() ?? reply(null, 500);
+	const { client, calls } = shop(next, {
+		idempotencyHeader: "Idempotency-Key",
+	});
+	const file = new Uint8Array(1);
+	await client.items.uploadPhoto("1", { file });
+	await client.items.uploadPhoto("1", { file });
+	await client.items.uploadPhoto("1", { file, idempotencyKey: "mine" });
+	await client.items.create({ kind: "toy" });
+	const headers = { "idempotency-key": "other" };
+	await client.items.create({ kind: "toy" }, { headers });
+	const keys = calls.map((call) => call.headers.get("idempotency-key"));
+	expect(keys[0]).toMatch(/^.{8}-.{4}-4.{3}-a.{3}-.{12}$/);
+	expect(keys[1]).toBe(keys[0]);
+	expect(keys[2]).not.toBe(keys[0]);
+	expect(keys.slice(4, 6)).toEqual(["mine", "mine"]);
+	expect(keys[6]?.length).toBe(36);
+	expect(keys[7]).toBe(keys[6]);
+	expect(keys.slice(8)).toEqual(["other", "other"]);
+});
+
+test("the original response is there", async () => {
+	const answers = [reply(null, 503, NOW), reply(TOY, 200, { "x-id": "7" })];
+	const { client } = shop(() => answers.shift() ?? reply(null, 404));
+	const seen: Response[] = [];
+	const onResponse = (response: Response): void => void seen.push(response);
+	await client.items.get("1", { onResponse });
+	await expect(client.items.get("1", { onResponse })).rejects.toThrow(NotFound);
+	expect(seen.map((one) => one.status)).toEqual([200, 404]);
+	expect(seen[0]?.headers.get("x-id")).toBe("7");
+});
+
 test("a refused call is repeated, unless it asks to wait too long", async () => {
 	const answers = [reply(null, 429, NOW), reply(TOY)];
 	const { client } = shop(() => answers.shift() ?? reply(null, 500));

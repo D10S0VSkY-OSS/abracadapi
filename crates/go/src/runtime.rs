@@ -17,6 +17,7 @@ const ALWAYS: &[(&str, &str)] = sources![
     "optional.go",
     "options.go",
     "request.go",
+    "response.go",
     "scan.go",
     "send.go",
     "values.go",

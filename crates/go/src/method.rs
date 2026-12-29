@@ -19,11 +19,14 @@ pub struct Method<'a> {
     /// The rest, with the name of their field.
     fields: Vec<(String, Argument)>,
     hint: String,
+    /// The header that makes it safe to repeat.
+    key: Option<String>,
 }
 
 impl<'a> Method<'a> {
     pub fn new(name: String, named: Named<'a>, group: &str, types: &mut Types) -> Self {
         let mut plan = Plan::new(types.doc(), named);
+        let key = plan.take_key();
         let hint = format!("{}{name}", exported(group));
         let arguments = std::mem::take(&mut plan.arguments);
         let (in_path, others): (Vec<_>, Vec<_>) =
@@ -37,7 +40,7 @@ impl<'a> Method<'a> {
         };
         let fields: Vec<_> = others.into_iter().map(field).collect();
         let params = (!fields.is_empty()).then(|| types.scope.unique(&format!("{hint}Params")));
-        Self { name, plan, params, in_path, fields, hint }
+        Self { name, plan, params, in_path, fields, hint, key }
     }
 
     /// Whether it can be called without values of the caller.
@@ -169,6 +172,9 @@ impl<'a> Method<'a> {
             };
             let wire = string(&one.wire);
             out.push_str(&format!("\tcall.{place}({wire}, params.{name}, {})\n", of_style(style)));
+        }
+        if let Some(name) = &self.key {
+            out.push_str(&format!("\tcall.key = {}\n", string(name)));
         }
         operation.body.as_ref().map(|body| self.body(body)).into_iter().for_each(|l| out += &l);
         out

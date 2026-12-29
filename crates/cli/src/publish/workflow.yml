@@ -1,0 +1,48 @@
+# {mark}
+#
+# Tests {package} on every push, and publishes it when a new version reaches the default
+# branch. No key is kept anywhere: the registry trusts this file. Before the first time:
+{first}
+name: publish {label}
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["{folder}/**", ".github/workflows/{file}"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: "{folder}"
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      is-new: ${{ steps.version.outputs.is-new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(jq -er .version .abracadapi)
+          status=$(curl --silent --show-error --location --retry 3 --user-agent abracadapi \
+            --output /dev/null --write-out '%{http_code}' "{published}")
+          case $status in
+            200) is_new=false ;;
+            404) is_new=true ;;
+            *) echo "::error::The registry answered $status" && exit 1 ;;
+          esac
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "is-new=$is_new" >>"$GITHUB_OUTPUT"
+{build}
+  publish:
+    needs: build
+    if: needs.build.outputs.is-new == 'true' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+{publish}

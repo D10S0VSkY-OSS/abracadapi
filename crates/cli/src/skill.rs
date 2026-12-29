@@ -37,7 +37,7 @@ pub fn run(args: &Args) -> Result<()> {
     let recipe = Recipe::new("skill", &args.document, &args.out)
         .with("--base-url", args.base_url.as_deref())
         .with_choice(&args.only, args.allow_write);
-    output::write(&args.out, &files, &old, &recipe)?;
+    output::write(&args.out, &files, &old, &recipe, None)?;
     println!("{}: {} operations", args.out.display(), api.operations.len());
     if hidden_writes > 0 {
         println!("{hidden_writes} operations that write were left out (--allow-write adds them)");

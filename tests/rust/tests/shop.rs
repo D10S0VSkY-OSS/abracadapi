@@ -13,7 +13,7 @@ use shop::{
     http::{Call, Method, Style},
     models::{Item, Kind},
     params::{ChatAsk, ItemsCreate, ItemsList, ItemsListFilter, ItemsUploadPhoto, NewItem},
-    reqwest,
+    reqwest, with_response,
 };
 
 fn toy(id: &str) -> Value {
@@ -168,6 +168,51 @@ async fn only_safe_calls_are_repeated() {
     assert!(create.unwrap_err().is_server_error());
     let methods: Vec<String> = server.seen().into_iter().map(|one| one.method).collect();
     assert_eq!(methods, ["GET", "GET", "GET", "POST"]);
+}
+
+#[tokio::test]
+async fn a_call_with_a_key_is_repeated_with_the_same_one() {
+    let (server, _) = serve(|_| reply(503, "").with("retry-after", "0")).await;
+    let builder = Shop::builder().token("secret").max_retries(1);
+    let builder = builder.idempotency_header("Idempotency-Key");
+    let client = builder.base_url(&server.url).build().unwrap();
+    let photo = || ItemsUploadPhoto::new(File::new("a.png", *b"PNG"));
+    let mine = ItemsUploadPhoto {
+        idempotency_key: Some("mine".into()),
+        ..photo()
+    };
+    for params in [photo(), photo(), mine] {
+        client.items().upload_photo("1", params).await.unwrap_err();
+    }
+    let create = client.items().create(ItemsCreate::new(Kind::Toy)).await;
+    create.unwrap_err();
+    let seen = server.seen();
+    let keys: Vec<_> = seen
+        .iter()
+        .map(|one| one.header("idempotency-key"))
+        .collect();
+    assert_eq!(keys.len(), 8);
+    assert_eq!(keys[0].map(str::len), Some(36));
+    assert_eq!(keys[0], keys[1]);
+    assert_ne!(keys[0], keys[2]);
+    assert_eq!(keys[4..6], [Some("mine"); 2]);
+    assert_eq!(keys[6].map(str::len), Some(36));
+    assert_eq!(keys[6], keys[7]);
+}
+
+#[tokio::test]
+async fn the_original_response_is_there() {
+    let (_server, client) = serve(|request| match request.path() {
+        "/v1/items/1" => reply(200, toy("1")).with("x-id", "7"),
+        _ => reply(404, ""),
+    })
+    .await;
+    let (item, head) = with_response(client.items().get("1")).await;
+    assert_eq!(item.unwrap().id, "1");
+    assert_eq!(head.unwrap().headers["x-id"], "7");
+    let (item, head) = with_response(client.items().get("2")).await;
+    assert!(item.unwrap_err().is_not_found());
+    assert_eq!(head.unwrap().status, 404);
 }
 
 #[tokio::test]

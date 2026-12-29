@@ -3,6 +3,7 @@
 import asyncio
 import datetime as dt
 import json
+import uuid
 from collections.abc import Callable
 
 import httpx
@@ -15,6 +16,7 @@ from shop import (
     ServerError,
     Shop,
     UnexpectedReply,
+    record_responses,
 )
 from shop._base import Call
 
@@ -119,6 +121,48 @@ def test_only_safe_calls_are_repeated() -> None:
     with pytest.raises(ServerError):
         client.items.create(kind="toy")
     assert calls == ["GET", "GET", "GET", "POST"]
+
+
+def test_a_call_with_a_key_is_repeated_with_the_same_one() -> None:
+    keys: list[str | None] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        keys.append(request.headers.get("idempotency-key"))
+        return httpx.Response(204 if len(keys) % 2 == 0 else 503, json=TOY)
+
+    client = shop(api)
+    client.items.upload_photo("1", file=b"x")
+    client.items.upload_photo("1", file=b"x")
+    assert keys[0] == keys[1] != keys[2] == keys[3]
+    assert uuid.UUID(keys[0] or "").version == 4
+    client.items.upload_photo("1", file=b"x", idempotency_key="mine")
+    assert keys[4:] == ["mine", "mine"]
+    shop(api, idempotency_header="Idempotency-Key").items.create(kind="toy")
+    assert keys[6] == keys[7] is not None
+
+
+def test_the_original_responses_are_there() -> None:
+    codes = iter([503, 200, 404])
+
+    def api(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(next(codes), json=TOY, headers={"x-id": "7"})
+
+    client = shop(api)
+    with record_responses() as responses:
+        client.items.get("1")
+        with pytest.raises(NotFound):
+            client.items.get("1")
+    assert [one.status_code for one in responses] == [200, 404]
+    assert responses[0].headers["x-id"] == "7"
+
+    async def many() -> list[int]:
+        http = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=TOY)))
+        with record_responses() as seen:
+            await asyncio.gather(*(AsyncShop(http_client=http).items.get("1") for _ in range(3)))
+        return [one.status_code for one in seen]
+
+    assert asyncio.run(many()) == [200, 200, 200]
+    assert len(responses) == 2
 
 
 def test_errors() -> None:

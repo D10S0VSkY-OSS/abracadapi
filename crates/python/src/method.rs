@@ -18,6 +18,8 @@ pub struct Method<'a> {
     pub reply: Reply,
     /// Whether the fields of the body are arguments of their own.
     pub body_is_open: bool,
+    /// The header that makes it safe to repeat.
+    pub key: Option<String>,
 }
 
 pub struct Argument {
@@ -68,7 +70,8 @@ impl Sources<'_, '_> {
 impl<'a> Method<'a> {
     pub fn new(name: String, named: Named<'a>, group: &str, sources: &mut Sources) -> Self {
         let hint = format!("{}{}", pascal(group), pascal(&name));
-        let plan = Plan::new(sources.params.doc(), named);
+        let mut plan = Plan::new(sources.params.doc(), named);
+        let key = plan.take_key();
         let mut scope = names::of_method();
         let argument = |one: abracadapi_plan::Argument| Argument {
             ty: sources.input(&one.ty, &format!("{hint}{}", pascal(&one.name))),
@@ -94,7 +97,7 @@ impl<'a> Method<'a> {
             }
         };
         let (operation, body_is_open) = (plan.operation, plan.body_is_open);
-        Self { name, operation, arguments, reply, body_is_open }
+        Self { name, operation, arguments, reply, body_is_open, key }
     }
 
     pub fn docstring(&self) -> String {

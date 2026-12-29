@@ -23,6 +23,7 @@ from ._base import (
 from ._errors import ConnectionFailed
 from ._events import async_events
 from ._pages import AsyncPage
+from ._responses import keep
 
 
 class AsyncBase(Base):
@@ -41,6 +42,7 @@ class AsyncBase(Base):
 
     async def send(self, call: Call, *, stream: bool = False) -> httpx.Response:
         """Sends a call, trying again when it is safe. It does not look at the status."""
+        call = self._keyed(call)
         attempt, renewed = 0, False
         while True:
             response, failure = None, None
@@ -58,6 +60,7 @@ class AsyncBase(Base):
                 continue
             wait = self._wait(call, attempt, response)
             if wait is None and response is not None:
+                keep(response)
                 return response
             if wait is None:
                 raise ConnectionFailed(str(failure) or type(failure).__name__) from failure

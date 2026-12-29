@@ -1,0 +1,2 @@
+# The binary carries some of these files inside, and has to write the same in every system.
+* text=auto eol=lf

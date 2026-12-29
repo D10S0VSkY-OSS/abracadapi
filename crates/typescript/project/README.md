@@ -14,11 +14,14 @@ await client.{call};
 ```
 
 {pages}- The values of the path go first, the rest in one object, and then the options of the call:
-  `signal`, `timeout` and `headers`.
+  `signal`, `timeout`, `headers` and `onResponse`.
 - What is not given is not sent, and `null` is sent as `null`.
 - Errors are `ApiError`: `NotFound`, `TooManyRequests` and the rest have `status`, `body` and
   `headers`; `ConnectionFailed` means that there was no answer.
-- Calls that are safe to repeat are tried again, twice by default (`maxRetries`).
+- Calls that are safe to repeat are tried again, twice by default (`maxRetries`). A POST is safe when it
+  carries an idempotency key: it is sent by itself if the document has one, or with the option
+  `idempotencyHeader`.
+- The original response, with its headers: the option `onResponse` of each call.
 - The types have the names of the JSON, and nothing is converted: dates are text, and whole numbers
   above 2^53 lose digits, because `JSON.parse` reads them as `number`. Fields that the document does
   not list are there too: `(item as Item & { more?: string }).more`.

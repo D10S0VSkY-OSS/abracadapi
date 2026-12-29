@@ -12,6 +12,7 @@ mod events;
 mod form;
 mod oauth;
 mod page;
+mod response;
 mod retry;
 mod settings;
 mod sign;
@@ -32,6 +33,7 @@ pub use events::Events;
 pub use form::{File, Form};
 pub use page::Page;
 pub use reqwest::Method;
+pub use response::{Head, with_response};
 pub use settings::{Place, Settings, from_env};
 pub use values::{Style, agrees, segment};
 
@@ -53,6 +55,7 @@ struct Inner {
     token_from: Option<TokenSource>,
     tokens: Option<Tokens>,
     max_retries: u32,
+    idempotency_header: Option<String>,
 }
 
 /// What the API answered.
@@ -100,6 +103,7 @@ impl Http {
             token_from: settings.token_from,
             tokens,
             max_retries: settings.max_retries,
+            idempotency_header: settings.idempotency_header,
         })))
     }
 

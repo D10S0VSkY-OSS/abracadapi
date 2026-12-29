@@ -123,10 +123,11 @@ impl<'a> Client<'a> {
             "\n    def __init__(\n        self,\n        *,\n        \
              token: str | Callable[[], {token}] | None = None,\n{options}{oauth}        {base},\n        \
              timeout: float = 60.0,\n        max_retries: int = 2,\n        headers: Mapping[str, str] | None = None,\n        \
+             idempotency_header: str | None = None,\n        \
              http_client: {http} | None = None,\n    ) -> None:\n        \
              oauth = {grant}\n        \
              secrets = [token if isinstance(token, str) else None{names}]\n        \
-             super().__init__(base_url, _PLACES, secrets, oauth, max_retries, headers)\n        \
+             super().__init__(base_url, _PLACES, secrets, oauth, max_retries, headers, idempotency_header)\n        \
              self._start(http_client or {http}(timeout=timeout), token)\n",
         ));
         for resource in self.resources {
@@ -176,11 +177,12 @@ impl<'a> Client<'a> {
         let mut clients = [format!("Async{class}"), class.clone()];
         clients.sort_by_key(|name| (!is_constant(name), name.to_lowercase()));
         let clients = import(0, ".client", &clients);
+        all.push("record_responses".to_owned());
         let quoted: String = all.iter().map(|name| format!("    \"{name}\",\n")).collect();
         let names: String = ERRORS.iter().map(|name| format!("    {name},\n")).collect();
         let title = summary(&self.api.title, 90);
         format!(
-            "{}\nfrom ._errors import (\n{names})\nfrom ._pages import AsyncPage, Page\nfrom ._values import OMIT\n\
+            "{}\nfrom ._errors import (\n{names})\nfrom ._pages import AsyncPage, Page\nfrom ._responses import record_responses\nfrom ._values import OMIT\n\
              {clients}\n__all__ = [\n{quoted}]\n",
             docstring(&[if title.is_empty() { class.clone() } else { title }], 0)
         )

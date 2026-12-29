@@ -22,6 +22,8 @@ export interface Call {
 	contentType?: string;
 	/** Without values, there is no body. */
 	bodyIsOptional?: boolean;
+	/** The header with the key that lets the API know a call that it has already done. */
+	key?: string;
 	/** The whole address, for the next page of a list. */
 	url?: URL;
 }

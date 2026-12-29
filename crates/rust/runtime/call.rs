@@ -17,6 +17,8 @@ pub struct Call {
     pub body: Body,
     /// The whole address, for the next page of a list.
     pub(super) url: Option<Url>,
+    /// The header with the key that lets the API know a call that it has already done.
+    pub(super) key: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -40,6 +42,7 @@ impl Call {
             cookies: Vec::new(),
             body: Body::None,
             url: None,
+            key: None,
         }
     }
 
@@ -57,6 +60,12 @@ impl Call {
     pub fn cookie(&mut self, name: &str, value: &impl Serialize, style: Style) -> Result<()> {
         self.cookies.extend(values::pairs(name, value, style)?);
         Ok(())
+    }
+
+    /// The call is safe to repeat, thanks to the key in this header. Without one, a random
+    /// key is sent.
+    pub fn idempotent(&mut self, header: &str) {
+        self.key = Some(header.to_owned());
     }
 
     pub fn json(&mut self, body: &impl Serialize) -> Result<()> {

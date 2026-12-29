@@ -46,6 +46,9 @@ impl Method<'_> {
                 |one: &&Given| matches!(one.argument.place, In::In(at, _) if at == location);
             out.push_str(&values(name, self.params.iter().filter(is_there)));
         }
+        if let Some(name) = &self.key {
+            out.push_str(&property("key", string(name), 3));
+        }
         if let Some(body) = &self.operation.body {
             out.push_str(&self.body(body));
         }

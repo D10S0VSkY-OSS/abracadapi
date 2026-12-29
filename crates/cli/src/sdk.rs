@@ -5,7 +5,7 @@ use anyhow::{Result, bail};
 use abracadapi_spec::Api;
 use clap::ValueEnum;
 
-use crate::{output, recipe::Recipe};
+use crate::{output, publish, recipe::Recipe};
 
 type Name = fn(&Api, Option<&str>) -> String;
 type Generate = fn(&Api, &str) -> BTreeMap<PathBuf, String>;
@@ -25,10 +25,12 @@ pub struct Args {
     /// The version of the package [default: the one of the document]
     #[arg(long)]
     package_version: Option<String>,
+    #[command(flatten)]
+    publish: publish::Options,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
-enum Language {
+pub enum Language {
     Python,
     Typescript,
     Go,
@@ -37,6 +39,8 @@ enum Language {
 
 pub fn run(args: &Args) -> Result<()> {
     let old = output::old_files(&args.out)?;
+    let home = args.publish.home(&args.out)?;
+    let license = args.publish.license.as_deref();
     let mut api = crate::read(&args.document)?;
     if api.operations.is_empty() {
         bail!("the document has no operations");
@@ -55,19 +59,57 @@ pub fn run(args: &Args) -> Result<()> {
         }
         api.version.clone_from(version);
     }
-    let package = name(&api, args.package.as_deref());
-    let files = generate(&api, &package);
+    let package = match (args.lang, &home) {
+        (Language::Go, Some(home)) => {
+            let module = home.module("");
+            if args.package.as_ref().is_some_and(|asked| *asked != module) {
+                bail!("a published Go module has the name of its place: leave out --package");
+            }
+            module
+        }
+        _ => name(&api, args.package.as_deref()),
+    };
+    if home.is_some() {
+        api.version = three_numbers(&api.version);
+    }
+    if matches!((args.lang, &home, license), (Language::Rust, Some(_), None)) {
+        bail!("crates.io asks for a licence: choose one, as in --license MIT");
+    }
+    let mut files = match (args.lang, &home) {
+        (Language::Go, Some(home)) => generate(&api, &home.module(&api.version)),
+        _ => generate(&api, &package),
+    };
+    publish::describe(&mut files, args.lang, home.as_ref(), license);
     let language = args.lang.to_possible_value();
     let language = language.as_ref().map_or("", |value| value.get_name());
     // With the name, so that a new title does not change it.
     let recipe = Recipe::new("build", &args.document, &args.out)
         .with("--lang", Some(language))
         .with("--package", Some(&package))
-        .with("--package-version", args.package_version.as_deref());
-    output::write(&args.out, &files, &old, &recipe)?;
+        .with("--package-version", args.package_version.as_deref())
+        .with("--license", license)
+        .with("--publish", home.as_ref().map(|_| "github"))
+        .with("--repository", home.as_ref().map(|home| home.repository.as_str()));
+    let workflow = home.as_ref().map(|home| home.write(args.lang, &package)).transpose()?;
+    let version = home.is_some().then_some(api.version.as_str());
+    output::write(&args.out, &files, &old, &recipe, version)?;
     let (operations, count) = (api.operations.len(), files.len());
     println!("{}: {operations} operations in {count} files", args.out.display());
+    if let Some(path) = workflow {
+        println!("{}: it publishes; its first lines say what to do once", path.display());
+    }
     Ok(())
+}
+
+/// `1.0` is `1.0.0`, and a version that is not made of numbers is the first one.
+fn three_numbers(text: &str) -> String {
+    let numbers = text.trim_start_matches('v').split('.').map(|part| part.parse::<u32>().ok());
+    let mut numbers: Vec<u32> = numbers.collect::<Option<_>>().unwrap_or_default();
+    if numbers.is_empty() || numbers.len() > 3 {
+        return "0.1.0".to_owned();
+    }
+    numbers.resize(3, 0);
+    numbers.iter().map(u32::to_string).collect::<Vec<_>>().join(".")
 }
 
 /// Three numbers, which the four languages take.

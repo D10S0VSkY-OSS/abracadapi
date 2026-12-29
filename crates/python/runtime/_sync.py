@@ -24,6 +24,7 @@ from ._base import (
 from ._errors import ConnectionFailed
 from ._events import events
 from ._pages import Page
+from ._responses import keep
 
 
 class SyncBase(Base):
@@ -38,6 +39,7 @@ class SyncBase(Base):
 
     def send(self, call: Call, *, stream: bool = False) -> httpx.Response:
         """Sends a call, trying again when it is safe. It does not look at the status."""
+        call = self._keyed(call)
         attempt, renewed = 0, False
         while True:
             response, failure = None, None
@@ -55,6 +57,7 @@ class SyncBase(Base):
                 continue
             wait = self._wait(call, attempt, response)
             if wait is None and response is not None:
+                keep(response)
                 return response
             if wait is None:
                 raise ConnectionFailed(str(failure) or type(failure).__name__) from failure

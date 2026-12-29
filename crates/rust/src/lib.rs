@@ -16,7 +16,7 @@ use abracadapi_plan::{groups, title};
 use abracadapi_spec::Api;
 
 /// The parts of the SDK that do not depend on the API.
-const RUNTIME: [(&str, &str); 11] = [
+const RUNTIME: [(&str, &str); 12] = [
     ("mod.rs", include_str!("../runtime/mod.rs")),
     ("call.rs", include_str!("../runtime/call.rs")),
     ("error.rs", include_str!("../runtime/error.rs")),
@@ -24,6 +24,7 @@ const RUNTIME: [(&str, &str); 11] = [
     ("form.rs", include_str!("../runtime/form.rs")),
     ("oauth.rs", include_str!("../runtime/oauth.rs")),
     ("page.rs", include_str!("../runtime/page.rs")),
+    ("response.rs", include_str!("../runtime/response.rs")),
     ("retry.rs", include_str!("../runtime/retry.rs")),
     ("settings.rs", include_str!("../runtime/settings.rs")),
     ("sign.rs", include_str!("../runtime/sign.rs")),
