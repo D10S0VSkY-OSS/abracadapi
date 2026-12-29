@@ -1,0 +1,26 @@
+# Tells the MCP registry about a version that is already on PyPI.
+name: MCP registry
+on: workflow_dispatch
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - run: |
+          file=mcp-publisher_linux_amd64.tar.gz
+          url="https://github.com/modelcontextprotocol/registry/releases/download/$VERSION/$file"
+          curl -fsSL --remote-name-all "$url" "$url.sigstore.json"
+          cosign verify-blob "$file" --bundle "$file.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          tar xzf "$file" mcp-publisher
+      - run: ./mcp-publisher login github-oidc && ./mcp-publisher publish

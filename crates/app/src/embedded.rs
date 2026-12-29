@@ -92,7 +92,9 @@ pub fn write(out: &Path, embedded: &Embedded) -> Result<()> {
     program.extend_from_slice(MARK);
     // Written apart and moved, so that a program in use is never half replaced.
     let folder = out.parent().filter(|folder| !folder.as_os_str().is_empty());
-    let mut file = tempfile::NamedTempFile::new_in(folder.unwrap_or(Path::new(".")))
+    let folder = folder.unwrap_or(Path::new("."));
+    fs::create_dir_all(folder).with_context(|| format!("cannot create {}", folder.display()))?;
+    let mut file = tempfile::NamedTempFile::new_in(folder)
         .with_context(|| format!("cannot write {}", out.display()))?;
     file.write_all(&program)?;
     #[cfg(unix)]

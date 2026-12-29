@@ -72,7 +72,12 @@ fn head(classes: &str, used: &BTreeSet<&'static str>) -> String {
     let mentions = |name: &&str| classes.contains(*name);
     let types: Vec<&str> = ["models", "params"]
         .into_iter()
-        .filter(|module| classes.contains(&format!("{module}.")))
+        .filter(|module| {
+            // A path may say `/models.json`. The name of a class starts with a capital letter.
+            let word = format!("{module}.");
+            let mut after = classes.split(&word).skip(1);
+            after.any(|text| text.starts_with(|first: char| first.is_ascii_uppercase()))
+        })
         .collect();
     let types = if types.is_empty() {
         String::new()

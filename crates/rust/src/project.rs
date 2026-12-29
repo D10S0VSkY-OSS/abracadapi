@@ -6,9 +6,15 @@ use crate::{client::Client, resource::Resource, text::string};
 
 pub fn files(version: &str, client: &Client, resources: &[Resource]) -> [(String, String); 3] {
     let about = string(&format!("Rust client for {}", client.title));
+    // The same library that `rustls` uses here.
+    let aws = if client.is_signed() {
+        "aws-lc-rs = { version = \"1\", default-features = false, features = [\"aws-lc-sys\"] }\n"
+    } else {
+        ""
+    };
     let manifest = format!(
         "[package]\nname = \"{}\"\nversion = \"{}\"\ndescription = {about}\nreadme = \"README.md\"\n\
-         edition = \"2024\"\nrust-version = \"1.88\"\n\n[dependencies]\n\
+         edition = \"2024\"\nrust-version = \"1.88\"\n\n[dependencies]\n{aws}\
          reqwest = {{ version = \"0.13\", default-features = false, features = [\n    \
          \"gzip\",\n    \"http2\",\n    \"multipart\",\n    \"rustls\",\n    \"system-proxy\",\n] }}\n\
          serde = {{ version = \"1\", features = [\"derive\"] }}\nserde_json = \"1\"\n\

@@ -12,7 +12,7 @@ mod types;
 use std::{collections::BTreeMap, path::PathBuf};
 
 use abracadapi_plan::{groups, title};
-use abracadapi_spec::{Api, without_accents};
+use abracadapi_spec::{Api, Auth, without_accents};
 
 use names::{Scope, exported};
 use types::{Declaration, Side, Types};
@@ -48,6 +48,8 @@ pub fn generate(api: &Api, module: &str) -> BTreeMap<PathBuf, String> {
     let code = client.write(&mut types);
     files.insert("client.go".to_owned(), format!("{}{code}", text::HEADER));
     types.files.extend(api.oauth.as_ref().map(|_| "oauth.go"));
+    let is_signed = api.credentials.iter().any(|one| matches!(one.auth, Auth::Aws(_)));
+    types.files.extend(is_signed.then_some("aws.go"));
     files.extend(runtime::write(&package, &types.files));
     // A single word is the name of the folder too, as Go people expect.
     let module = if module.contains('/') { module } else { &package };

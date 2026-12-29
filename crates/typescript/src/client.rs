@@ -56,6 +56,8 @@ impl<'a> Client<'a> {
                 format!("import {{ {} }} from \"./resources/{}.js\";\n", one.class, one.file)
             })
             .collect();
+        let sign = "import { sign } from \"./runtime/aws.js\";\n";
+        let sign = if self.is_signed() { sign } else { "" };
         let about = [self.title(), summary(&self.api.description, 300)];
         let class = &self.class;
         let default = if self.needs_address { "" } else { " = {}" };
@@ -64,7 +66,7 @@ impl<'a> Client<'a> {
         let arguments = Doc::Group(vec![Doc::Indent(arguments), Doc::Soft]);
         let constructor = render(&[text("constructor("), arguments, text(") {")], 1);
         format!(
-            "/** The client. */\n\n{imports}import {{ Connection }} from \"./runtime/connection.js\";\n\
+            "/** The client. */\n\n{imports}{sign}import {{ Connection }} from \"./runtime/connection.js\";\n\
              import type {{ Fetch }} from \"./runtime/exchange.js\";\n\
              import type {{ Token }} from \"./runtime/settings.js\";\n\
              import type {{ Dict }} from \"./runtime/values.js\";\n\n{}{}\n\
@@ -74,6 +76,11 @@ impl<'a> Client<'a> {
             comment(&about, 0),
             self.connection(),
         )
+    }
+
+    /// Whether each request is signed for AWS.
+    pub fn is_signed(&self) -> bool {
+        self.credentials.iter().any(|(_, one)| matches!(one.auth, Auth::Aws(_)))
     }
 
     fn constants(&self) -> String {
@@ -90,7 +97,11 @@ impl<'a> Client<'a> {
     fn options(&self) -> String {
         let mut out = format!("export interface {}Options {{\n", self.class);
         for (at, (name, one)) in self.credentials.iter().enumerate() {
-            let is_pair = if *one.auth == Auth::Basic { ", as `user:password`" } else { "" };
+            let is_pair = match one.auth {
+                Auth::Basic => ", as `user:password`",
+                Auth::Aws(_) => ", as `KEY_ID:SECRET`",
+                _ => "",
+            };
             let (what, ty) = match at {
                 0 => ("The credential, or a function that gives a fresh one", "Token"),
                 _ => ("Another credential", "string"),
@@ -162,10 +173,11 @@ impl<'a> Client<'a> {
             ),
             None => String::new(),
         };
+        let sign = if self.is_signed() { "\t\t\tsign,\n" } else { "" };
         let default = if self.needs_address { "" } else { " ?? BASE_URL" };
         format!(
             "\t\tconst client = new Connection({{\n\t\t\tbaseUrl: options.baseUrl{default},\n\
-             \t\t\tcredentials: [\n{credentials}\t\t\t],\n{oauth}\
+             \t\t\tcredentials: [\n{credentials}\t\t\t],\n{oauth}{sign}\
              \t\t\ttimeout: options.timeout,\n\t\t\tmaxRetries: options.maxRetries,\n\
              \t\t\theaders: options.headers,\n\t\t\tidempotencyHeader: options.idempotencyHeader,\n\t\t\tfetch: options.fetch,\n\t\t}});\n"
         )
@@ -233,5 +245,6 @@ fn place(auth: &Auth) -> (&'static str, &str) {
         Auth::Header(name) => ("header", name),
         Auth::Query(name) => ("query", name),
         Auth::Cookie(name) => ("cookie", name),
+        Auth::Aws(service) => ("aws", service),
     }
 }

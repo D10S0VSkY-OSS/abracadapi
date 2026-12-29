@@ -10,12 +10,13 @@ use abracadapi_call::{Answer, Arguments, BODY, Part, Payload, Request, Settings,
 use abracadapi_plan::Place;
 use abracadapi_spec::{Api, BodyKind, ReplyKind};
 use anyhow::{Context, Result, bail};
-use clap::ArgMatches;
+use clap::{ArgMatches, FromArgMatches};
 use serde_json::{Map, Value};
 
 use crate::{
     Embedded,
-    command::{Entry, build, entries},
+    command::{Entry, LOGIN, build, entries},
+    login::{Options, login, logout},
     value,
 };
 
@@ -39,12 +40,27 @@ pub fn run(embedded: &mut Embedded, line: impl Iterator<Item = OsString>) -> Res
         clap_complete::generate(*shell, &mut command, &embedded.name, &mut stdout());
         return Ok(ExitCode::SUCCESS);
     }
+    if api.login.is_some() && LOGIN.contains(&group) {
+        return session(&api, &embedded.name, group, inside);
+    }
     let Some((name, inside)) = inside.subcommand() else { bail!("no command") };
     let entry = entries.iter().find(|entry| entry.group == group && entry.name == name);
     let entry = entry.context("no command")?;
     let request = request(&api, entry, inside)?;
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(call(&api, embedded, entry, &request, inside))
+}
+
+fn session(api: &Api, name: &str, command: &str, given: &ArgMatches) -> Result<ExitCode> {
+    let text = if command == "logout" {
+        logout(name)?
+    } else {
+        let base = given.get_one::<String>("base-url");
+        let base = base.context("the API has no address: pass --base-url")?;
+        login(api, name, base, &Options::from_arg_matches(given)?)?
+    };
+    println!("{text}");
+    Ok(ExitCode::SUCCESS)
 }
 
 /// The command in the line. When there is none, every option is read.

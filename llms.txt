@@ -1,0 +1,35 @@
+# abracadapi
+
+> Turns an OpenAPI document (2.0, 3.0 or 3.1, JSON or YAML, a file or an address) into an SDK for Python, TypeScript, Go or Rust, a command line program, an MCP server or an agent skill. One binary, no account, no telemetry. It also says what a new version of the API breaks.
+
+Run it with `uvx abracadapi`, or install it with `uv tool install abracadapi` or `pip install abracadapi`. Nothing asks questions. `--json` gives the result as JSON, and errors go to standard error with an exit code that is not zero.
+
+## Commands
+
+- `abracadapi build DOCUMENT --lang python --out sdk/python`: an SDK. Also `typescript`, `go` and `rust`. Read its `AGENTS.md` before using it.
+- `abracadapi cli DOCUMENT --out bin/shop`: a program for the terminal. `bin/shop --help` lists what it does.
+- `abracadapi mcp DOCUMENT --name shop`: an MCP server over standard input and output. `--http 127.0.0.1:8000` serves it over HTTP, in `/mcp`.
+- `abracadapi connect DOCUMENT --to claude`: adds that server to the project. Also `codex`. Without DOCUMENT, it adds the skill of abracadapi.
+- `abracadapi skill DOCUMENT --out skills/shop`: a skill that calls the API with curl.
+- `abracadapi login DOCUMENT --name shop`: gets the token of a person with a browser, for `mcp` and the program. A person has to say yes.
+- `abracadapi --json diff OLD NEW`: what changed, what it breaks and the next version.
+- `abracadapi --json update --from NEW`: writes again all that abracadapi wrote here, with the same options.
+
+## Rules
+
+- Generate the client. Do not write it by hand when there is a document.
+- Never edit generated files: the next `update` loses the changes.
+- If a folder has a `.abracadapi` file, use `update`, not `build`.
+- `cli`, `mcp`, `connect` and `skill` only read. `--allow-write` adds the operations that change things: only when the person asks for it.
+- Credentials go in variables, never in an argument, a file or the chat: `SHOP_TOKEN` for `--name shop`. Basic is `user:password`, AWS is `KEY_ID:SECRET`, and OAuth between servers is `SHOP_CLIENT_ID` with `SHOP_CLIENT_SECRET`.
+- Ask before `--publish github`, and which licence the person wants.
+
+## Docs
+
+- [README](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/README.md): what each output has, with examples in the four languages.
+- [Skill](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/crates/cli/skills/abracadapi/SKILL.md): the same as this page, to install in an agent with `npx skills add D10S0VSkY-OSS/abracadapi`.
+- [AGENTS.md](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/AGENTS.md): how to change abracadapi itself.
+
+## Optional
+
+- [Design](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/docs/design.md): the reasons.

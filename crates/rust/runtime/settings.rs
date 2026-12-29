@@ -1,11 +1,20 @@
-use std::{env, pin::Pin, sync::Arc, time::Duration};
+use std::{
+    env,
+    pin::Pin,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
-use reqwest::ClientBuilder;
+use reqwest::{ClientBuilder, Request};
 
 use super::BoxError;
 
 pub(super) type TokenSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<String, BoxError>> + Send>> + Send + Sync>;
+
+/// Signs a request for a service of AWS.
+pub type Signer =
+    fn(&mut Request, &str, Option<&str>, SystemTime) -> std::result::Result<(), &'static str>;
 
 /// Where a credential goes, with the name that it has there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +26,8 @@ pub enum Place {
     Header(&'static str),
     Query(&'static str),
     Cookie(&'static str),
+    /// The signature that a service of AWS asks for, from `KEY_ID:SECRET`.
+    Aws(&'static str),
 }
 
 /// One of the credentials that the API takes.
@@ -39,6 +50,7 @@ pub struct Settings {
     pub scopes: String,
     /// Where an identifier and a secret are changed for a token.
     pub token_url: String,
+    pub signer: Option<Signer>,
     pub(super) credentials: Vec<Credential>,
     pub(super) token_from: Option<TokenSource>,
 }
@@ -56,6 +68,7 @@ impl Settings {
             client_secret: None,
             scopes: String::new(),
             token_url: String::new(),
+            signer: None,
             credentials: Vec::new(),
             token_from: None,
         }

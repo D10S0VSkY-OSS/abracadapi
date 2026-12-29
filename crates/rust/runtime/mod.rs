@@ -34,7 +34,7 @@ pub use form::{File, Form};
 pub use page::Page;
 pub use reqwest::Method;
 pub use response::{Head, with_response};
-pub use settings::{Place, Settings, from_env};
+pub use settings::{Place, Settings, Signer, from_env};
 pub use values::{Style, agrees, segment};
 
 use oauth::Tokens;
@@ -53,6 +53,7 @@ struct Inner {
     headers: HeaderMap,
     credentials: Vec<Credential>,
     token_from: Option<TokenSource>,
+    signer: Option<Signer>,
     tokens: Option<Tokens>,
     max_retries: u32,
     idempotency_header: Option<String>,
@@ -101,6 +102,7 @@ impl Http {
             headers,
             credentials: settings.credentials,
             token_from: settings.token_from,
+            signer: settings.signer,
             tokens,
             max_retries: settings.max_retries,
             idempotency_header: settings.idempotency_header,

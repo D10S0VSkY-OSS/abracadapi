@@ -11,13 +11,15 @@ pub struct Reply(String);
 
 impl Reply {
     pub fn ok(body: &str) -> Self {
-        let head = "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close";
-        Self(format!("{head}\r\ncontent-length: {}\r\n\r\n{body}", body.len()))
+        Self::new("200 OK\r\ncontent-type: application/json", body)
     }
 
-    pub fn redirect(to: &str) -> Self {
-        let head = "HTTP/1.1 302 Found\r\nconnection: close\r\ncontent-length: 0";
-        Self(format!("{head}\r\nlocation: {to}/items\r\n\r\n"))
+    /// `head` is the status with the headers.
+    pub fn new(head: &str, body: &str) -> Self {
+        let length = body.len();
+        Self(format!(
+            "HTTP/1.1 {head}\r\nconnection: close\r\ncontent-length: {length}\r\n\r\n{body}"
+        ))
     }
 }
 

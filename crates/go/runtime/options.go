@@ -20,6 +20,8 @@ type settings struct {
 	headers []pair
 	keyName string
 	http    *http.Client
+	// signer signs a request with its body, for the APIs of AWS.
+	signer func(sent *http.Request, body []byte, service, secret string, now time.Time) error
 }
 
 // WithBaseURL changes the address of the API.

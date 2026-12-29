@@ -74,6 +74,11 @@ fn call(api: &Api, skill: &Skill) -> String {
             Some(format!("--url-query \"{name}=${variable}\""))
         }
         Auth::Cookie(name) if is_plain_name(name) => Some(format!("-b \"{name}=${variable}\"")),
+        Auth::Aws(service) if is_plain_name(service) => {
+            let region =
+                abracadapi_spec::region(skill.base_url).unwrap_or("${AWS_REGION:-us-east-1}");
+            Some(format!("--aws-sigv4 \"aws:amz:{region}:{service}\" -u \"${variable}\""))
+        }
         // A name that a shell could run is not written in an example.
         _ => None,
     };
@@ -83,7 +88,11 @@ fn call(api: &Api, skill: &Skill) -> String {
         .filter(|path| crate::markdown::is_plain_url(&format!("http://x{path}")));
     let path = path.unwrap_or("/path");
     let option = credential.as_ref().map(|one| format!(" {one}")).unwrap_or_default();
-    let what = if *auth == Auth::Basic { "`user:password`" } else { "the credential" };
+    let what = match auth {
+        Auth::Basic => "`user:password`",
+        Auth::Aws(_) => "`KEY_ID:SECRET` of AWS",
+        _ => "the credential",
+    };
     let missing = if credential.is_some() {
         ""
     } else {

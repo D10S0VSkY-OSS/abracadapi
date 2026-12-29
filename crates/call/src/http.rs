@@ -1,19 +1,23 @@
-use std::{env, time::Duration};
+use std::{
+    env,
+    time::{Duration, SystemTime},
+};
 
 use abracadapi_plan::{NamedCredential, credentials, variable};
 use abracadapi_spec::{Api, Auth, OAuth};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Error, Result, bail};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use reqwest::{
-    Certificate, Client, RequestBuilder, Response, StatusCode, Url,
+    Certificate, Client, Response, StatusCode, Url,
     header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderName, HeaderValue},
-    multipart::{Form, Part as FormPart},
     redirect::{Attempt, Policy},
 };
 
 use crate::{
+    aws,
     oauth::{Grant, Tokens},
-    request::{Part, Payload, Request},
+    request::Request,
+    session::Session,
 };
 
 const MAX_REDIRECTS: usize = 5;
@@ -42,17 +46,42 @@ impl Settings {
         let read = |option: &str| {
             env::var(variable(name, option)).ok().filter(|secret| !secret.is_empty())
         };
-        let one = |one: NamedCredential| Some((one.auth.clone(), read(&one.name)?));
+        let one = |one: NamedCredential| {
+            let of_aws = || aws::from_env().filter(|_| matches!(one.auth, Auth::Aws(_)));
+            Some((one.auth.clone(), read(&one.name).or_else(of_aws)?))
+        };
         let credentials: Vec<_> = credentials(api).into_iter().filter_map(one).collect();
         let pair = read("client_id").zip(read("client_secret"));
         let grant = |oauth: &OAuth| {
             let (client_id, client_secret) = pair?;
             let token_url = read("token_url").unwrap_or_else(|| oauth.token_url.clone());
             let scopes = read("scopes").unwrap_or_default();
-            Some(Grant { token_url, client_id, client_secret, scopes })
+            Some(Grant {
+                token_url,
+                client_id,
+                client_secret: Some(client_secret),
+                scopes,
+                session: None,
+            })
+        };
+        let of_login = || {
+            let session = Session::read(name)?;
+            Some(Grant {
+                token_url: session.token_url.clone(),
+                client_id: session.client_id.clone(),
+                client_secret: read("client_secret"),
+                scopes: String::new(),
+                session: Some(session),
+            })
         };
         // A token that the person already has needs no change.
-        let grant = api.oauth.as_ref().filter(|_| read("token").is_none()).and_then(grant);
+        let has_token = read("token").is_some();
+        let grant = api
+            .login
+            .as_ref()
+            .filter(|_| !has_token)
+            .and_then(|_| of_login())
+            .or_else(|| api.oauth.as_ref().filter(|_| !has_token).and_then(grant));
         Self {
             base_url: api.base_url.clone().unwrap_or_default(),
             credentials,
@@ -171,7 +200,17 @@ impl Target {
         let method = request.method.parse().context("unknown method")?;
         let builder = self.client.request(method, url).headers(headers);
         // The address may carry the credential, so it never reaches an error text.
-        fill(builder, &request.payload)?.send().await.map_err(|error| error.without_url().into())
+        let mut built =
+            request.payload.fill(builder).build().map_err(reqwest::Error::without_url)?;
+        let mut all = self.credentials.iter();
+        let keys = all.find_map(|(auth, secret)| match auth {
+            Auth::Aws(service) => Some((service, secret)),
+            _ => None,
+        });
+        if let Some((service, secret)) = keys {
+            aws::sign(&mut built, service, Some(secret), SystemTime::now()).map_err(Error::msg)?;
+        }
+        self.client.execute(built).await.map_err(|error| error.without_url().into())
     }
 
     fn sign(&self, url: &mut Url, token: Option<&str>) -> Result<HeaderMap> {
@@ -181,6 +220,7 @@ impl Target {
         }
         for (auth, secret) in &self.credentials {
             let (name, value) = match auth {
+                Auth::Aws(_) => continue,
                 Auth::Bearer => (AUTHORIZATION, bearer(secret)),
                 Auth::Basic => (AUTHORIZATION, basic(secret)),
                 Auth::Header(name) => {
@@ -234,25 +274,6 @@ fn bearer(secret: &str) -> String {
 fn basic(secret: &str) -> String {
     let pair = if secret.contains(':') { secret.to_owned() } else { format!("{secret}:") };
     format!("Basic {}", BASE64_STANDARD.encode(pair))
-}
-
-fn fill(builder: RequestBuilder, payload: &Payload) -> Result<RequestBuilder> {
-    Ok(match payload {
-        Payload::None => builder,
-        Payload::Bytes { content_type, bytes } => {
-            builder.header(CONTENT_TYPE, content_type).body(bytes.clone())
-        }
-        Payload::Parts(parts) => {
-            let add = |form: Form, part: &Part| match part {
-                Part::Text { name, value } => form.text(name.clone(), value.clone()),
-                Part::File { name, file, bytes } => {
-                    let part = FormPart::bytes(bytes.clone()).file_name(file.clone());
-                    form.part(name.clone(), part)
-                }
-            };
-            builder.multipart(parts.iter().fold(Form::new(), add))
-        }
-    })
 }
 
 /// Follows a redirect only inside the same origin, so that no credential, in

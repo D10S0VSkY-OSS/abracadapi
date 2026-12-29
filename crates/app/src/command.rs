@@ -4,9 +4,9 @@ use std::collections::HashSet;
 
 use abracadapi_plan::{Argument, Method, Named, Place, groups, variable};
 use abracadapi_spec::{Api, Auth, BodyKind, Document, Location, Operation, outline, summary};
-use clap::{Arg, ArgAction, Command};
+use clap::{Arg, ArgAction, Args, Command};
 
-use crate::value;
+use crate::{login::Options, value};
 
 /// Options that every command has. An argument of the API with one of these names
 /// gets `api-` in front.
@@ -22,6 +22,9 @@ const OPTIONS: [&str; 10] = [
     "scopes",
     "header",
 ];
+
+/// The commands of an API with a login.
+pub const LOGIN: [&str; 2] = ["login", "logout"];
 
 /// One command, whose options are read only when they are needed.
 pub struct Entry<'a> {
@@ -81,7 +84,8 @@ fn unique(name: String, used: &mut HashSet<String>) -> String {
 
 pub fn entries(api: &Api) -> Vec<Entry<'_>> {
     let mut entries = Vec::new();
-    let mut names = HashSet::from(["help".to_owned(), "completion".to_owned()]);
+    let own = ["help", "completion"].into_iter().chain(api.login.iter().flat_map(|_| LOGIN));
+    let mut names = own.map(str::to_owned).collect();
     for group in groups(&api.operations) {
         let own = unique(kebab(&group.name), &mut names);
         let mut methods = HashSet::from(["help".to_owned()]);
@@ -121,6 +125,12 @@ pub fn build(api: &Api, name: &str, entries: &[Entry], asked: Option<(&str, &str
     }
     let shell =
         Arg::new("shell").required(true).value_parser(clap::value_parser!(clap_complete::Shell));
+    if api.login.is_some() {
+        let login = Command::new("login").about("Get a token with your browser");
+        root = root
+            .subcommand(Options::augment_args(login))
+            .subcommand(Command::new("logout").about("Forget the token of the login"));
+    }
     root.subcommand(Command::new("completion").about("Write the completion of a shell").arg(shell))
 }
 
@@ -153,12 +163,19 @@ fn common(api: &Api) -> Vec<Arg> {
 fn credentials_help(api: &Api, name: &str) -> String {
     let mut text = "Credentials, in variables of the environment:".to_owned();
     for one in abracadapi_plan::credentials(api) {
-        let what = if *one.auth == Auth::Basic { "  user:password" } else { "" };
+        let what = match one.auth {
+            Auth::Basic => "  user:password",
+            Auth::Aws(_) => "  KEY_ID:SECRET, or the variables of AWS",
+            _ => "",
+        };
         text.push_str(&format!("\n  {}{what}", variable(name, &one.name)));
     }
     if api.oauth.is_some() {
         let [id, secret] = ["client_id", "client_secret"].map(|option| variable(name, option));
         text.push_str(&format!("\n  {id} and {secret}, to ask for a token"));
+    }
+    if api.login.is_some() {
+        text.push_str(&format!("\nOr a login with your browser: {name} login"));
     }
     text
 }

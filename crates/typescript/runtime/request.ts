@@ -30,7 +30,7 @@ export interface Call {
 
 /** A secret and where it goes. */
 export interface Secret {
-	place: "bearer" | "basic" | "header" | "query" | "cookie";
+	place: "bearer" | "basic" | "header" | "query" | "cookie" | "aws";
 	name: string;
 	value: string;
 }

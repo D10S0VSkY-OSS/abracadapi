@@ -1,10 +1,12 @@
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
+use crate::swagger;
+
 /// How many `$ref` may point to another `$ref` before it counts as a loop.
 const MAX_HOPS: usize = 32;
 
-/// A parsed OpenAPI document that resolves its own references.
+/// A parsed OpenAPI document, always in 3.x, that resolves its own references.
 #[derive(Debug, Clone)]
 pub struct Document {
     root: Value,
@@ -25,9 +27,10 @@ impl Document {
     pub fn from_value(root: Value) -> Result<Self> {
         match root.get("openapi").and_then(Value::as_str) {
             Some(version) if version.starts_with("3.") => Ok(Self { root }),
-            Some(version) => bail!("OpenAPI {version} is not supported, only 3.x"),
-            None if root.get("swagger").is_some() => {
-                bail!("Swagger 2.0 is not supported: convert it to OpenAPI 3 first")
+            Some(version) => bail!("OpenAPI {version} is not supported, only 2.0 and 3.x"),
+            // Without quotes, YAML gives a number.
+            None if root.get("swagger").is_some_and(|two| *two == "2.0" || *two == 2.0) => {
+                Ok(Self { root: swagger::upgrade(&root) })
             }
             None => bail!("this is not an OpenAPI document: it has no `openapi` field"),
         }

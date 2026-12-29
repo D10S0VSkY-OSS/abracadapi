@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::{Document, Operation, parameter::text};
+use crate::{Document, Operation, api, aws, parameter::text};
 
 /// Where a credential goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +16,8 @@ pub enum Auth {
     Header(String),
     Query(String),
     Cookie(String),
+    /// `KEY_ID:SECRET`, which signs each request for this service of AWS.
+    Aws(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +35,15 @@ pub struct OAuth {
     pub scopes: Vec<String>,
 }
 
+/// A person opens a page, says yes, and the program gets a token (the authorization code flow).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Login {
+    /// The page and where its code is changed for a token.
+    Pages { authorization_url: String, token_url: String, scopes: Vec<String> },
+    /// The document that has both addresses (OpenID Connect).
+    Discover(String),
+}
+
 /// One credential per place, the most asked for first, and a bearer token when the
 /// document mentions none: many public documents leave it out.
 pub(crate) fn credentials(doc: &Document, operations: &[Operation]) -> Vec<Credential> {
@@ -42,7 +53,7 @@ pub(crate) fn credentials(doc: &Document, operations: &[Operation]) -> Vec<Crede
     }
     let mut found: Vec<(usize, Credential)> = Vec::new();
     for (name, scheme) in schemes(doc) {
-        let Some(auth) = read(name, &scheme) else { continue };
+        let Some(auth) = read(doc, name, &scheme) else { continue };
         let votes = votes.get(name).copied().unwrap_or_default();
         match found.iter_mut().find(|(_, old)| old.auth == auth) {
             Some((old, _)) => *old += votes,
@@ -63,11 +74,23 @@ fn schemes(doc: &Document) -> impl Iterator<Item = (&str, Value)> {
     all.filter_map(|(name, scheme)| Some((name.as_str(), doc.resolve(scheme).ok()?.clone())))
 }
 
-fn read(key: &str, scheme: &Value) -> Option<Auth> {
+/// Whether each request is signed for AWS.
+pub(crate) fn is_signed(doc: &Document) -> bool {
+    schemes(doc).any(|(_, scheme)| is_aws(&scheme))
+}
+
+fn is_aws(scheme: &Value) -> bool {
+    text(scheme, "x-amazon-apigateway-authtype").eq_ignore_ascii_case("awsSigv4")
+}
+
+fn read(doc: &Document, key: &str, scheme: &Value) -> Option<Auth> {
     let name = text(scheme, "name");
     match scheme.get("type")?.as_str()? {
         "http" if text(scheme, "scheme").eq_ignore_ascii_case("basic") => Some(Auth::Basic),
         "http" | "oauth2" | "openIdConnect" => Some(Auth::Bearer),
+        "apiKey" if is_aws(scheme) => {
+            Some(Auth::Aws(aws::service(&api::base_url(doc).unwrap_or_default())))
+        }
         "apiKey" if name.is_empty() => None,
         "apiKey" if is_bearer(key, &name, scheme) => Some(Auth::Bearer),
         "apiKey" => match scheme.get("in")?.as_str()? {
@@ -95,6 +118,22 @@ pub(crate) fn oauth(doc: &Document) -> Option<OAuth> {
         let scopes = flow.get("scopes").and_then(Value::as_object);
         let scopes = scopes.into_iter().flat_map(|all| all.keys().cloned()).collect();
         Some(OAuth { token_url, scopes })
+    })
+}
+
+pub(crate) fn login(doc: &Document) -> Option<Login> {
+    schemes(doc).find_map(|(_, scheme)| {
+        if text(&scheme, "type") == "openIdConnect" {
+            let url = scheme.get("openIdConnectUrl")?.as_str()?;
+            return Some(Login::Discover(url.to_owned()));
+        }
+        let flow = scheme.pointer("/flows/authorizationCode")?;
+        let scopes = flow.get("scopes").and_then(Value::as_object);
+        Some(Login::Pages {
+            authorization_url: flow.get("authorizationUrl")?.as_str()?.to_owned(),
+            token_url: flow.get("tokenUrl")?.as_str()?.to_owned(),
+            scopes: scopes.into_iter().flat_map(|all| all.keys().cloned()).collect(),
+        })
     })
 }
 

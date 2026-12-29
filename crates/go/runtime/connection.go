@@ -2,6 +2,7 @@ package sdk
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 const maxRedirects = 5
@@ -64,9 +66,11 @@ func (c *connection) build(
 	ctx context.Context, call *request, fresh []credential,
 ) (*http.Request, error) {
 	query, cookies := slices.Clone(call.query), slices.Clone(call.cookies)
-	signed := http.Header{}
+	signed, service, keys := http.Header{}, "", ""
 	for _, one := range append(fresh, c.credentials...) {
 		switch {
+		case one.place == inSignature:
+			service, keys = one.name, cmp.Or(keys, one.secret)
 		case one.secret == "":
 		case one.place == inQuery:
 			query = append(query, pair{one.name, one.secret})
@@ -93,7 +97,10 @@ func (c *connection) build(
 	}
 	c.writeHeaders(built.Header, call, cookies)
 	maps.Copy(built.Header, signed)
-	return built, nil
+	if c.signer != nil {
+		err = c.signer(built, call.body, service, keys, time.Now())
+	}
+	return built, err
 }
 
 func (c *connection) writeHeaders(header http.Header, call *request, cookies []pair) {

@@ -75,6 +75,14 @@ pub fn run(args: &Args) -> Result<Outcome> {
     if !server.variables.is_empty() {
         text.push_str(&format!("\nThe credentials go in {}", server.variables.join(", ")));
     }
+    if api.login.is_some() {
+        let document = document.display();
+        text.push_str(&format!(
+            "\nTo log in with a browser: uvx {PACKAGE} login {document} --name={}{}",
+            server.name,
+            args.base_url.iter().map(|url| format!(" --base-url={url}")).collect::<String>()
+        ));
+    }
     text.push_str("\nStart the agent again in this folder to have it");
     let data = json!({ "name": server.name, "operations": count, "variables": server.variables });
     Ok(Outcome::written(&path, text, data))
@@ -103,7 +111,7 @@ fn server(args: &Args, api: &Api, document: String) -> Result<Server> {
     arguments.extend(args.only.iter().map(|tag| format!("--only={tag}")));
     arguments.extend(args.allow_write.then(|| "--allow-write".to_owned()));
     let mut options: Vec<String> = credentials(api).into_iter().map(|one| one.name).collect();
-    if api.oauth.is_some() {
+    if api.oauth.is_some() || api.login.is_some() {
         options.extend(["client_id", "client_secret"].map(str::to_owned));
     }
     let variables = options.iter().map(|option| variable(&name, option)).collect();

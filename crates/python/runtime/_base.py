@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 import random
 from base64 import b64encode
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -21,7 +21,7 @@ from ._errors import UnexpectedReply, error_of
 from ._oauth import Grant
 
 type Kind = Literal["json", "form", "multipart", "raw"]
-type Place = Literal["bearer", "basic", "header", "query", "cookie"]
+type Place = Literal["bearer", "basic", "header", "query", "cookie", "aws"]
 # Where it goes, the name that it has there, and its value.
 type Credential = tuple[Place, str, str | None]
 
@@ -52,6 +52,9 @@ class Call:
 
 class Base:
     """The settings of a client."""
+
+    # Signs a request for a service of AWS.
+    _signer: ClassVar[Callable[[httpx.Request, str, str | None], None] | None] = None
 
     def __init__(
         self,
@@ -98,7 +101,7 @@ class Base:
         arguments: dict[str, Any] = {"method": call.method, "url": url}
         signed: dict[str, str] = {}
         for place, name, secret in [*([fresh] if fresh else []), *self._credentials]:
-            if not secret:
+            if not secret or place == "aws":
                 continue
             if place == "query":
                 query.append((name, secret))
@@ -116,6 +119,12 @@ class Base:
             kept = [pair for pair in url.params.multi_items() if pair[0] not in new]
             arguments["params"] = httpx.QueryParams([*kept, *query])
         return arguments | {"headers": headers} | _content(call, headers)
+
+    def _signed(self, request: httpx.Request, fresh: Credential | None) -> httpx.Request:
+        keys = [one for one in [fresh or self._credentials[0], *self._credentials] if one[0] == "aws"]
+        if self._signer and keys:
+            self._signer(request, *keys[0][1:])
+        return request
 
     def _wait(self, call: Call, attempt: int, response: httpx.Response | None) -> float | None:
         """Seconds before trying again, or ``None`` to give up."""

@@ -1,7 +1,7 @@
 use anyhow::{Result, bail};
 use serde_json::Value;
 
-use crate::Document;
+use crate::{Document, auth};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Location {
@@ -38,6 +38,17 @@ pub struct Parameter {
     pub schema: Value,
 }
 
+/// What the signature of AWS writes, so nobody gives it.
+const OF_SIGNATURE: [&str; 7] = [
+    "x-amz-algorithm",
+    "x-amz-content-sha256",
+    "x-amz-credential",
+    "x-amz-date",
+    "x-amz-security-token",
+    "x-amz-signature",
+    "x-amz-signedheaders",
+];
+
 impl Parameter {
     /// `None` for the headers that OpenAPI says to ignore.
     pub(crate) fn read(doc: &Document, value: &Value) -> Result<Option<Self>> {
@@ -53,7 +64,10 @@ impl Parameter {
             other => bail!("parameter {name}: unknown location {other:?}"),
         };
         let ignored = ["accept", "content-type", "authorization"];
-        if location == Location::Header && ignored.contains(&name.to_ascii_lowercase().as_str()) {
+        let lower = name.to_ascii_lowercase();
+        let is_ignored = ignored.contains(&lower.as_str())
+            || (OF_SIGNATURE.contains(&lower.as_str()) && auth::is_signed(doc));
+        if location == Location::Header && is_ignored {
             return Ok(None);
         }
         let content = value.get("content").and_then(Value::as_object);

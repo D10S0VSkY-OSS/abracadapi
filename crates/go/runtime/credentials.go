@@ -15,6 +15,7 @@ const (
 	inHeader
 	inQuery
 	inCookie
+	inSignature
 )
 
 // credential is a secret, where it goes, and the name that it has there.

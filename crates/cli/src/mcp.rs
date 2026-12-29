@@ -1,7 +1,7 @@
-use std::{fs, path::PathBuf, time::Duration};
+use std::{env, fs, net::SocketAddr, path::PathBuf, time::Duration};
 
 use abracadapi_call::{Settings, Target};
-use abracadapi_mcp::{Options, ToolMode};
+use abracadapi_mcp::{Door, Options, ToolMode};
 use anyhow::{Context, Result};
 use clap::ValueEnum;
 
@@ -37,6 +37,11 @@ pub struct Args {
     /// Certificates in PEM to trust besides those of the system
     #[arg(long, value_name = "FILE")]
     ca_cert: Option<PathBuf>,
+    /// Serve over HTTP on this address, as in `127.0.0.1:8000`, and not over standard input and
+    /// output. Clients show the token of the variable `ABRACADAPI_SERVER_TOKEN` (it starts as
+    /// --name says), which is needed to listen to other machines
+    #[arg(long, value_name = "ADDRESS")]
+    http: Option<SocketAddr>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -61,6 +66,9 @@ pub fn run(args: Args) -> Result<()> {
     if target.is_exposed() {
         eprintln!("warning: the credential travels without encryption to {base}");
     }
+    let variable = abracadapi_plan::variable(&args.name, "server_token");
+    let token = env::var(&variable).ok().filter(|token| !token.is_empty());
+    let door = args.http.map(|address| Door { address, token });
     let options = Options {
         mode: match args.tools {
             Mode::Auto => ToolMode::Auto,
@@ -72,5 +80,5 @@ pub fn run(args: Args) -> Result<()> {
         allow_path_slashes: args.allow_path_slashes,
     };
     let runtime = tokio::runtime::Runtime::new()?;
-    runtime.block_on(abracadapi_mcp::serve(api, target, &options))
+    runtime.block_on(abracadapi_mcp::serve(api, target, &options, door))
 }

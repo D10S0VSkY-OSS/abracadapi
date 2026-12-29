@@ -1,0 +1,53 @@
+[
+  {
+    "method": "GET",
+    "url": "https://abc123.execute-api.eu-west-1.amazonaws.com/prod/pets/a%20b?z=1&a=x%20y&a=%C3%B1&empty=&a-b=1",
+    "service": "execute-api",
+    "secret": "AKIDEXAMPLE:s3cret/with+signs",
+    "headers": {},
+    "body": "",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260102/eu-west-1/execute-api/aws4_request, SignedHeaders=host;x-amz-date, Signature=85f0b1c67eac629ae136269cef7fc86737bec8c986b0e40949d43b5b624f4a4d"
+  },
+  {
+    "method": "POST",
+    "url": "https://abc123.execute-api.eu-west-1.amazonaws.com/prod/pets",
+    "service": "execute-api",
+    "secret": "AKIDEXAMPLE:s3cret/with+signs:the/session+token==",
+    "headers": {
+      "content-type": "application/json",
+      "x-amz-target": "Pets.  Create",
+      "x-other": "not signed"
+    },
+    "body": "{\"name\":\"ñu\"}",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260102/eu-west-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature=1c5faad17ee98e3aa6dd2b6a296716f24a25bfd9a1c06157a88984c0557a9c02"
+  },
+  {
+    "method": "PUT",
+    "url": "https://files.s3.us-gov-west-1.amazonaws.com/a%20b/c%2Bd.txt",
+    "service": "s3",
+    "secret": "AKIDEXAMPLE:s3cret/with+signs",
+    "headers": {
+      "content-type": "text/plain"
+    },
+    "body": "hello",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260102/us-gov-west-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=6375cb894f287588efdfa368d1d4a5d0812bf8d3e6357dadeb0167864b0533b1"
+  },
+  {
+    "method": "GET",
+    "url": "https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08",
+    "service": "iam",
+    "secret": "AKIDEXAMPLE:s3cret/with+signs",
+    "headers": {},
+    "body": "",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260102/us-east-1/iam/aws4_request, SignedHeaders=host;x-amz-date, Signature=d6ac48e67de2be5dd8fdba3809a21cfb1db634fedcade023972a68a631f3fad3"
+  },
+  {
+    "method": "DELETE",
+    "url": "http://s3.eu-west-1.test:9000/box",
+    "service": "s3",
+    "secret": "AKIDEXAMPLE:s3cret/with+signs",
+    "headers": {},
+    "body": "",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260102/eu-west-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=0dec6fe901395a7ac1bcb709145afc414d267f3eca2b438875ec468e10bb7be7"
+  }
+]

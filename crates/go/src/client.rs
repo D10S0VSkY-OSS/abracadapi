@@ -70,6 +70,9 @@ impl Client<'_> {
             ));
         }
         out.push_str("\t}\n");
+        if credentials(self.api).iter().any(|one| matches!(one.auth, Auth::Aws(_))) {
+            out.push_str("\ts.signer = signAWS\n");
+        }
         if let Some(oauth) = &self.api.oauth {
             let [id, secret] = self.grant_variables();
             out.push_str(&format!(
@@ -97,6 +100,7 @@ impl Client<'_> {
             let argument = Scope::default().argument(&words);
             let what = match one.auth {
                 Auth::Basic => "the user and password, as user:password",
+                Auth::Aws(_) => "the credential of AWS, as KEY_ID:SECRET",
                 Auth::Bearer => "the token",
                 _ => "the key",
             };
@@ -131,5 +135,6 @@ fn place(auth: &Auth) -> (&'static str, &str) {
         Auth::Header(name) => ("inHeader", name),
         Auth::Query(name) => ("inQuery", name),
         Auth::Cookie(name) => ("inCookie", name),
+        Auth::Aws(service) => ("inSignature", service),
     }
 }
