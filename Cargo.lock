@@ -3,6 +3,147 @@
 version = 4
 
 [[package]]
+name = "abracadapi"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-app",
+ "abracadapi-call",
+ "abracadapi-diff",
+ "abracadapi-go",
+ "abracadapi-mcp",
+ "abracadapi-plan",
+ "abracadapi-python",
+ "abracadapi-rust",
+ "abracadapi-skill",
+ "abracadapi-spec",
+ "abracadapi-typescript",
+ "anyhow",
+ "clap",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "abracadapi-app"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-call",
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "clap",
+ "clap_complete",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "abracadapi-call"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "base64 0.22.1",
+ "reqwest",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "abracadapi-diff"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-go"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-mcp"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-call",
+ "abracadapi-spec",
+ "anyhow",
+ "rmcp",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "abracadapi-plan"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-spec",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-python"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-rust"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-skill"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-spec"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "indexmap",
+ "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
+name = "abracadapi-typescript"
+version = "0.1.0"
+dependencies = [
+ "abracadapi-plan",
+ "abracadapi-spec",
+ "anyhow",
+ "serde_json",
+ "unicode-ident",
+ "unicode-width",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -89,137 +230,6 @@ name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
-
-[[package]]
-name = "api2sdk"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-app",
- "api2sdk-call",
- "api2sdk-go",
- "api2sdk-mcp",
- "api2sdk-plan",
- "api2sdk-python",
- "api2sdk-rust",
- "api2sdk-skill",
- "api2sdk-spec",
- "api2sdk-typescript",
- "clap",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "api2sdk-app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-call",
- "api2sdk-plan",
- "api2sdk-spec",
- "clap",
- "clap_complete",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "api2sdk-call"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-plan",
- "api2sdk-spec",
- "base64 0.22.1",
- "reqwest",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "api2sdk-go"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-plan",
- "api2sdk-spec",
- "serde_json",
-]
-
-[[package]]
-name = "api2sdk-mcp"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-call",
- "api2sdk-spec",
- "rmcp",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "api2sdk-plan"
-version = "0.1.0"
-dependencies = [
- "api2sdk-spec",
- "serde_json",
-]
-
-[[package]]
-name = "api2sdk-python"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-plan",
- "api2sdk-spec",
- "serde_json",
-]
-
-[[package]]
-name = "api2sdk-rust"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-plan",
- "api2sdk-spec",
- "serde_json",
-]
-
-[[package]]
-name = "api2sdk-skill"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-plan",
- "api2sdk-spec",
- "serde_json",
-]
-
-[[package]]
-name = "api2sdk-spec"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "indexmap",
- "serde-saphyr",
- "serde_json",
-]
-
-[[package]]
-name = "api2sdk-typescript"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "api2sdk-plan",
- "api2sdk-spec",
- "serde_json",
- "unicode-ident",
- "unicode-width",
-]
 
 [[package]]
 name = "async-compression"

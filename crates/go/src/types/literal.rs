@@ -26,7 +26,7 @@ impl Types<'_> {
         let place = super::Place { hint: name.clone(), side: super::Side::Output, owner: None };
         self.later(
             name.clone(),
-            api2sdk_spec::Type::Literal(values.to_vec()),
+            abracadapi_spec::Type::Literal(values.to_vec()),
             String::new(),
             place,
         );

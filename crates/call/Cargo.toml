@@ -1,5 +1,5 @@
 [package]
-name = "api2sdk-call"
+name = "abracadapi-call"
 description = "Calls the operations of an OpenAPI document"
 version.workspace = true
 edition.workspace = true
@@ -11,8 +11,8 @@ repository.workspace = true
 [dependencies]
 anyhow.workspace = true
 serde_json.workspace = true
-api2sdk-plan.workspace = true
-api2sdk-spec.workspace = true
+abracadapi-plan.workspace = true
+abracadapi-spec.workspace = true
 base64 = "0.22"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset", "system-proxy", "multipart", "gzip", "form", "json"] }
 tokio = { version = "1", features = ["sync", "time"] }

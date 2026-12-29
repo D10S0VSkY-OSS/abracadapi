@@ -5,9 +5,9 @@ mod schema;
 mod search;
 mod server;
 
+use abracadapi_call::Target;
+use abracadapi_spec::Api;
 use anyhow::Result;
-use api2sdk_call::Target;
-use api2sdk_spec::Api;
 use rmcp::{ServiceExt, transport::stdio};
 
 pub use catalog::{Catalog, ToolMode};

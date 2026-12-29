@@ -1,7 +1,7 @@
 //! The structs, with their fields.
 
-use api2sdk_plan::snake;
-use api2sdk_spec::{Object, Type, summary};
+use abracadapi_plan::snake;
+use abracadapi_spec::{Object, Type, summary};
 
 use super::{Hint, Side, Spot, Types};
 use crate::{

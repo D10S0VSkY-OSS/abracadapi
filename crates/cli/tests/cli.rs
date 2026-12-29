@@ -116,7 +116,7 @@ fn another_file_is_never_replaced() {
     let folder = tempfile::tempdir().unwrap();
     let out = folder.path().join(if cfg!(windows) { "shop.exe" } else { "shop" });
     std::fs::write(&out, "mine").unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_api2sdk"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_abracadapi"));
     let output = command.args(["cli", SHOP, "--out"]).arg(&out).output().unwrap();
     assert!(!output.status.success());
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "mine");

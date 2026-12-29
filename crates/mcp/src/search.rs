@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use api2sdk_spec::Operation;
+use abracadapi_spec::Operation;
 
 use crate::catalog::Entry;
 

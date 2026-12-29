@@ -1,6 +1,6 @@
 //! What a method takes and returns, before any language.
 
-use api2sdk_spec::{
+use abracadapi_spec::{
     Body, BodyKind, Document, Field, Location, Object, Operation, ReplyKind, Style, Type, summary,
 };
 

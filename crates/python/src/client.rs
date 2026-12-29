@@ -1,7 +1,7 @@
 //! `client.py` and `__init__.py`.
 
-use api2sdk_plan::{NamedCredential, Scope, credentials, pascal, variable};
-use api2sdk_spec::{Api, Auth, summary};
+use abracadapi_plan::{NamedCredential, Scope, credentials, pascal, variable};
+use abracadapi_spec::{Api, Auth, summary};
 
 use crate::{
     imports::import,

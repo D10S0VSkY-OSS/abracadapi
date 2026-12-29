@@ -13,7 +13,7 @@ let folder = "";
 let server: ReturnType<typeof Bun.serve>;
 
 beforeAll(async () => {
-	folder = await mkdtemp(join(tmpdir(), "api2sdk-"));
+	folder = await mkdtemp(join(tmpdir(), "abracadapi-"));
 	const names = "subjectAltName=DNS:localhost";
 	const made = Bun.spawnSync(
 		`openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext ${names} -keyout key.pem -out ca.pem`.split(

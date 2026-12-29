@@ -1,6 +1,6 @@
 //! Text of the document inside Markdown and shell examples. It is not trusted.
 
-use api2sdk_spec::is_hidden;
+use abracadapi_spec::is_hidden;
 
 /// Code between backticks: one line that cannot close them.
 pub fn code(text: &str) -> String {

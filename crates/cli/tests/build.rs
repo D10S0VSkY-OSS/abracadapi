@@ -1,4 +1,4 @@
-//! Where `api2sdk build` writes, and where it refuses to.
+//! Where `abracadapi build` writes, and where it refuses to.
 
 use std::{
     fs,
@@ -15,7 +15,7 @@ fn folder(name: &str) -> PathBuf {
 }
 
 fn build(out: &Path, options: &[&str]) -> std::io::Result<Output> {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_api2sdk"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_abracadapi"));
     command.args(["build", SHOP, "--out"]).arg(out).args(options).output()
 }
 
@@ -47,7 +47,8 @@ fn the_list_of_files_cannot_name_others() {
     let other = folder("list-other");
     fs::create_dir_all(&out).unwrap();
     fs::write(&other, "mine").unwrap();
-    fs::write(out.join(".api2sdk"), format!("../list-other\n{}\n", other.display())).unwrap();
+    let list = serde_json::json!({ "files": ["../list-other", other] });
+    fs::write(out.join(".abracadapi"), list.to_string()).unwrap();
     assert!(build(&out, &[]).unwrap().status.success());
     assert!(other.exists());
     fs::remove_file(other).unwrap();
@@ -58,7 +59,12 @@ fn the_same_document_gives_the_same_files() {
     let [one, two] = ["one", "two"].map(folder);
     build(&one, &[]).unwrap();
     build(&two, &[]).unwrap();
-    for name in fs::read_to_string(one.join(".api2sdk")).unwrap().lines() {
+    let mark = fs::read_to_string(one.join(".abracadapi")).unwrap();
+    assert_eq!(mark, fs::read_to_string(two.join(".abracadapi")).unwrap());
+    let mark: serde_json::Value = serde_json::from_str(&mark).unwrap();
+    let files = mark["files"].as_array().unwrap();
+    assert!(files.len() > 5);
+    for name in files.iter().filter_map(serde_json::Value::as_str) {
         assert_eq!(fs::read(one.join(name)).unwrap(), fs::read(two.join(name)).unwrap());
     }
 }

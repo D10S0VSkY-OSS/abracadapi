@@ -3,7 +3,7 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "api2sdk"
+name = "abracadapi"
 description = "Turn any OpenAPI file into SDKs, a command line program, an MCP server or an agent skill"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -20,7 +20,7 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Repository = "https://github.com/D10S0VSkY-OSS/api2sdk"
+Repository = "https://github.com/D10S0VSkY-OSS/abracadapi"
 
 [tool.maturin]
 bindings = "bin"

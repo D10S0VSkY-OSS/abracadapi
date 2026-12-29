@@ -1,15 +1,15 @@
-# api2sdk
+# abracadapi
 
 Turn any OpenAPI file into an SDK for Python, TypeScript, Go or Rust, a command line program, an MCP
 server or an agent skill. One small binary written in Rust: no account, no telemetry, nothing to
 configure.
 
 ```bash
-uvx api2sdk build openapi.json --out my_api                    # a Python SDK
-uvx api2sdk build openapi.json --lang typescript --out my-api  # or go, or rust
-uvx api2sdk cli openapi.json --out bin/my-api                  # a command line program
-uvx api2sdk mcp openapi.json                                   # an MCP server, running
-uvx api2sdk skill openapi.json --out skills/my-api             # a skill for agents
+uvx abracadapi build openapi.json --out my_api                    # a Python SDK
+uvx abracadapi build openapi.json --lang typescript --out my-api  # or go, or rust
+uvx abracadapi cli openapi.json --out bin/my-api                  # a command line program
+uvx abracadapi mcp openapi.json                                   # an MCP server, running
+uvx abracadapi skill openapi.json --out skills/my-api             # a skill for agents
 ```
 
 It reads OpenAPI 3.0 and 3.1, in JSON or YAML.
@@ -22,7 +22,7 @@ not depend on this project: the code is yours.
 - Typed errors, timeouts, file uploads, server-sent events, and pages that follow each other.
 - Tries again only what is safe to repeat: GET, HEAD, PUT, DELETE, or a call refused with a 429.
 - An answer that does not match the document is an error that carries the answer.
-- `--out` has to be new, empty, or a folder that api2sdk wrote. Anything else is left alone.
+- `--out` has to be new, empty, or a folder that abracadapi wrote. Anything else is left alone.
 
 **Python**, with httpx and Pydantic. `AsyncMyApi` has the same methods with `await`.
 
@@ -71,7 +71,7 @@ while let Some(issue) = page.next().await { println!("{}", issue?.title); }
 ## Command line program
 
 ```bash
-api2sdk cli openapi.json --allow-write --out bin/shop
+abracadapi cli openapi.json --allow-write --out bin/shop
 
 export SHOP_TOKEN=...
 bin/shop items list --page 2
@@ -95,7 +95,7 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
 | OAuth 2.0, client credentials | `client_id`, `client_secret` and `scopes`. The token is asked for, kept and renewed |
 | Several | the main one is `token`, and the others have their own name. All that you give are sent |
 
-- For an API with interactive OAuth, get the token elsewhere and pass it: api2sdk opens no login page.
+- For an API with interactive OAuth, get the token elsewhere and pass it: abracadapi opens no login page.
   It does not sign requests for AWS (SigV4) either.
 - Credentials go only to the host of the API. OAuth tokens are asked for over HTTPS, or on localhost.
 - For a private certificate authority, the program and the MCP server have `--ca-cert`, and the SDKs
@@ -108,8 +108,8 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
   "mcpServers": {
     "my-api": {
       "command": "uvx",
-      "args": ["api2sdk", "mcp", "/path/to/openapi.json"],
-      "env": { "API2SDK_TOKEN": "..." }
+      "args": ["abracadapi", "mcp", "/path/to/openapi.json"],
+      "env": { "ABRACADAPI_TOKEN": "..." }
     }
   }
 }

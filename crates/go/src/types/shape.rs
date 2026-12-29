@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, rc::Rc};
 
-use api2sdk_spec::{Object, Type};
+use abracadapi_spec::{Object, Type};
 use serde_json::Value;
 
 use super::Types;

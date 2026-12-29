@@ -17,10 +17,10 @@ pub struct Mcp {
 
 impl Mcp {
     pub fn start(options: &[&str], token: Option<&str>) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_api2sdk"));
-        command.arg("mcp").arg(SHOP).args(options).env_remove("API2SDK_TOKEN");
+        let mut command = Command::new(env!("CARGO_BIN_EXE_abracadapi"));
+        command.arg("mcp").arg(SHOP).args(options).env_remove("ABRACADAPI_TOKEN");
         token.into_iter().for_each(|token| {
-            command.env("API2SDK_TOKEN", token);
+            command.env("ABRACADAPI_TOKEN", token);
         });
         let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let input = child.stdin.take().unwrap();

@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
-use api2sdk_plan::{Scope, pascal};
-use api2sdk_spec::{Document, Field, Object, Type, summary};
+use abracadapi_plan::{Scope, pascal};
+use abracadapi_spec::{Document, Field, Object, Type, summary};
 use serde_json::Value;
 
 use crate::{

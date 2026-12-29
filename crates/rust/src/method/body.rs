@@ -1,7 +1,7 @@
 //! The body of a call.
 
-use api2sdk_plan::{Method as Plan, Place};
-use api2sdk_spec::{Body, BodyKind};
+use abracadapi_plan::{Method as Plan, Place};
+use abracadapi_spec::{Body, BodyKind};
 
 use super::inputs::{Input, Inputs};
 use crate::{

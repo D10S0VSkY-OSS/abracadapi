@@ -12,8 +12,8 @@ mod types;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use api2sdk_plan::{groups, title};
-use api2sdk_spec::Api;
+use abracadapi_plan::{groups, title};
+use abracadapi_spec::Api;
 
 /// The parts of the SDK that do not depend on the API.
 const RUNTIME: [(&str, &str); 11] = [

@@ -1,7 +1,7 @@
 //! `client.ts` and `index.ts`.
 
-use api2sdk_plan::{NamedCredential, camel, credentials, variable};
-use api2sdk_spec::{Api, Auth, summary};
+use abracadapi_plan::{NamedCredential, camel, credentials, variable};
+use abracadapi_spec::{Api, Auth, summary};
 
 use crate::{
     layout::{Doc, fit, property, render, text},

@@ -1,7 +1,7 @@
 //! Names that the language accepts and that generated code does not use for something else.
 
-use api2sdk_plan::{Scope, snake};
-use api2sdk_spec::without_accents;
+use abracadapi_plan::{Scope, snake};
+use abracadapi_spec::without_accents;
 
 pub const ERRORS: [&str; 11] = [
     "ApiError",

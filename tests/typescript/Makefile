@@ -2,7 +2,7 @@
 ROOT := ../..
 OUT := $(ROOT)/target/typescript
 DATA := $(ROOT)/crates/cli/tests/data
-BUILD := cargo run --quiet --locked -p api2sdk -- build --lang typescript
+BUILD := cargo run --quiet --locked -p abracadapi -- build --lang typescript
 BIN := node_modules/.bin
 
 .PHONY: ci

@@ -1,7 +1,7 @@
 //! `client.rs` and `lib.rs`.
 
-use api2sdk_plan::{NamedCredential, credentials, variable};
-use api2sdk_spec::{Api, Auth, summary};
+use abracadapi_plan::{NamedCredential, credentials, variable};
+use abracadapi_spec::{Api, Auth, summary};
 
 use crate::{
     docs::{code, comment, docs},

@@ -1,6 +1,6 @@
 //! One file of operations: a struct whose functions are the calls.
 
-use api2sdk_plan::Named;
+use abracadapi_plan::Named;
 
 use crate::{
     method::Method,

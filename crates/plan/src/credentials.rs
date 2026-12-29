@@ -1,6 +1,6 @@
 //! The options of a client that carry a credential.
 
-use api2sdk_spec::{Api, Auth};
+use abracadapi_spec::{Api, Auth};
 
 use crate::{Scope, snake};
 

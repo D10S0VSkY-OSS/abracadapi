@@ -1,5 +1,5 @@
+use abracadapi_spec::{Body, Location, Operation, Parameter};
 use anyhow::{Result, bail};
-use api2sdk_spec::{Body, Location, Operation, Parameter};
 use serde_json::{Map, Value};
 
 pub const BODY: &str = "body";

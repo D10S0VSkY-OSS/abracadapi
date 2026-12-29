@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
+use abracadapi_app::Embedded;
+use abracadapi_plan::variable;
 use anyhow::{Context, Result, bail};
-use api2sdk_app::Embedded;
-use api2sdk_plan::variable;
+
+use crate::recipe::Recipe;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -30,11 +32,15 @@ pub fn run(args: Args) -> Result<()> {
     if cfg!(windows) {
         out.set_extension("exe");
     }
-    if out.exists() && !api2sdk_app::is_ours(&out) {
-        bail!("{} is not a program of api2sdk: choose another name", out.display());
+    if out.exists() && !abracadapi_app::is_ours(&out) {
+        bail!("{} is not a program of abracadapi: choose another name", out.display());
     }
+    let recipe = Recipe::new("cli", &args.document, &out)
+        .with("--base-url", args.base_url.as_deref())
+        .with_choice(&args.only, args.allow_write);
     let embedded = Embedded {
         name,
+        recipe: recipe.words(),
         base_url: args.base_url,
         allow_write: args.allow_write,
         only: args.only,
@@ -42,7 +48,7 @@ pub fn run(args: Args) -> Result<()> {
     };
     // First, so that a wrong tag does not leave a program behind.
     let hidden = api.narrow(&embedded.only, embedded.allow_write)?;
-    api2sdk_app::write(&out, &embedded)?;
+    abracadapi_app::write(&out, &embedded)?;
     println!("{}: {} operations", out.display(), api.operations.len());
     println!("The credential goes in {}", variable(&embedded.name, "token"));
     if hidden > 0 {

@@ -3,7 +3,7 @@ ROOT := ../..
 OUT := $(ROOT)/target/go
 SDKS := $(addprefix $(OUT)/,shop evil bank more)
 DATA := $(ROOT)/crates/cli/tests/data
-BUILD := cargo run --quiet --locked -p api2sdk -- build --lang go
+BUILD := cargo run --quiet --locked -p abracadapi -- build --lang go
 STATICCHECK := go run honnef.co/go/tools/cmd/staticcheck@v0.8.2
 RACE := $(if $(filter 1,$(shell go env CGO_ENABLED)),-race)
 

@@ -1,7 +1,7 @@
 //! `client.go`: the client, and the options that depend on the API.
 
-use api2sdk_plan::{NamedCredential, credentials, snake, variable};
-use api2sdk_spec::{Api, Auth, summary};
+use abracadapi_plan::{NamedCredential, credentials, snake, variable};
+use abracadapi_spec::{Api, Auth, summary};
 
 use crate::{
     names::{Scope, exported},

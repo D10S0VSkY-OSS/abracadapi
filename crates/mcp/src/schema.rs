@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use api2sdk_call::BODY;
-use api2sdk_spec::{Document, component_name};
+use abracadapi_call::BODY;
+use abracadapi_spec::{Document, component_name};
 use serde_json::{Map, Value, json};
 
 use crate::catalog::Entry;

@@ -1,7 +1,7 @@
 //! Writes argument values the way the API expects them.
 
+use abracadapi_spec::{BodyKind, Style};
 use anyhow::{Result, bail};
-use api2sdk_spec::{BodyKind, Style};
 use serde_json::Value;
 
 /// The text of a simple value; lists and objects become JSON.

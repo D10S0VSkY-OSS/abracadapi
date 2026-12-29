@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use api2sdk_plan::{credentials, variable};
-use api2sdk_spec::{Api, Auth, BodyKind, Operation, summary};
+use abracadapi_plan::{credentials, variable};
+use abracadapi_spec::{Api, Auth, BodyKind, Operation, summary};
 
 use crate::{
     Skill,

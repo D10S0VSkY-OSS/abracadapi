@@ -2,8 +2,8 @@
 
 use std::{fs, io::Read, path::Path};
 
+use abracadapi_spec::{Document, Type};
 use anyhow::{Context, Result, bail};
-use api2sdk_spec::{Document, Type};
 use serde_json::Value;
 
 /// `@photo.png` is the content of a file, and `-` is the standard input.

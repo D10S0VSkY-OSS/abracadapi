@@ -11,8 +11,8 @@ mod types;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use api2sdk_plan::{groups, title};
-use api2sdk_spec::{Api, without_accents};
+use abracadapi_plan::{groups, title};
+use abracadapi_spec::{Api, without_accents};
 
 use names::{Scope, exported};
 use types::{Declaration, Side, Types};

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use api2sdk_spec::{Operation, ReplyKind, fixed_parts as fixed, is_version, without_accents};
+use abracadapi_spec::{Operation, ReplyKind, fixed_parts as fixed, is_version, without_accents};
 
 use crate::snake;
 

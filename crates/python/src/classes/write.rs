@@ -1,7 +1,7 @@
 //! The text of the classes.
 
-use api2sdk_plan::{pascal, snake};
-use api2sdk_spec::{Field, Object, Type};
+use abracadapi_plan::{pascal, snake};
+use abracadapi_spec::{Field, Object, Type};
 
 use super::{Classes, Side};
 use crate::{

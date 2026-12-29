@@ -8,22 +8,23 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.91"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/D10S0VSkY-OSS/api2sdk"
+repository = "https://github.com/D10S0VSkY-OSS/abracadapi"
 
 [workspace.dependencies]
 anyhow = "1"
 indexmap = "2"
 serde_json = { version = "1", features = ["preserve_order"] }
-api2sdk-spec = { path = "crates/spec" }
-api2sdk-app = { path = "crates/app" }
-api2sdk-plan = { path = "crates/plan" }
-api2sdk-call = { path = "crates/call" }
-api2sdk-mcp = { path = "crates/mcp" }
-api2sdk-python = { path = "crates/python" }
-api2sdk-typescript = { path = "crates/typescript" }
-api2sdk-go = { path = "crates/go" }
-api2sdk-rust = { path = "crates/rust" }
-api2sdk-skill = { path = "crates/skill" }
+abracadapi-spec = { path = "crates/spec" }
+abracadapi-app = { path = "crates/app" }
+abracadapi-plan = { path = "crates/plan" }
+abracadapi-call = { path = "crates/call" }
+abracadapi-mcp = { path = "crates/mcp" }
+abracadapi-python = { path = "crates/python" }
+abracadapi-typescript = { path = "crates/typescript" }
+abracadapi-go = { path = "crates/go" }
+abracadapi-rust = { path = "crates/rust" }
+abracadapi-diff = { path = "crates/diff" }
+abracadapi-skill = { path = "crates/skill" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

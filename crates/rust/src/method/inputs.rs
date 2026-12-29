@@ -1,7 +1,7 @@
 //! What a function takes: its arguments, and a struct with the rest.
 
-use api2sdk_plan::{Argument, Method as Plan, Place};
-use api2sdk_spec::{BodyKind, Location};
+use abracadapi_plan::{Argument, Method as Plan, Place};
+use abracadapi_spec::{BodyKind, Location};
 
 use crate::{
     names,

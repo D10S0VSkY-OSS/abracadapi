@@ -1,5 +1,5 @@
 [package]
-name = "api2sdk-spec"
+name = "abracadapi-spec"
 description = "Reads OpenAPI 3.x into operations and types"
 version.workspace = true
 edition.workspace = true

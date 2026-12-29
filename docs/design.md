@@ -1,12 +1,12 @@
-# api2sdk: design
+# abracadapi: design
 
 One Rust binary that turns an OpenAPI file into an SDK (Python, TypeScript, Go or Rust), a command
 line program, a running MCP server or an agent skill. Status: accepted.
 
 ```bash
-uvx api2sdk build openapi.json --out my_api --lang python
-uvx api2sdk cli openapi.json --out bin/my-api
-uvx api2sdk mcp openapi.json
+uvx abracadapi build openapi.json --out my_api --lang python
+uvx abracadapi cli openapi.json --out bin/my-api
+uvx abracadapi mcp openapi.json
 ```
 
 ## Why

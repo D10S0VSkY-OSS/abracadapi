@@ -1,7 +1,7 @@
 //! Documents write the same object in each operation that takes it. Here it is one
 //! type, with the name of the first place: less code, and a value serves in all.
 
-use api2sdk_spec::Type;
+use abracadapi_spec::Type;
 
 use super::{Kind, Side, Spot, Types};
 

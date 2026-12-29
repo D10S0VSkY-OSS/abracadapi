@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use api2sdk_plan::{Method as Plan, Named, Place, Reply as Planned, pascal};
-use api2sdk_spec::{Operation, Style, Type, summary};
+use abracadapi_plan::{Method as Plan, Named, Place, Reply as Planned, pascal};
+use abracadapi_spec::{Operation, Style, Type, summary};
 
 use crate::{
     classes::Classes,
@@ -70,7 +70,7 @@ impl<'a> Method<'a> {
         let hint = format!("{}{}", pascal(group), pascal(&name));
         let plan = Plan::new(sources.params.doc(), named);
         let mut scope = names::of_method();
-        let argument = |one: api2sdk_plan::Argument| Argument {
+        let argument = |one: abracadapi_plan::Argument| Argument {
             ty: sources.input(&one.ty, &format!("{hint}{}", pascal(&one.name))),
             name: scope.unique(&one.name),
             is_in_path: one.is_in_path(),

@@ -7,8 +7,8 @@ mod section;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
+use abracadapi_spec::{Api, Operation, without_accents};
 use anyhow::{Result, bail};
-use api2sdk_spec::{Api, Operation, without_accents};
 
 /// The longest name in the specification of skills.
 const NAME_LENGTH: usize = 64;

@@ -1,13 +1,13 @@
 use std::{fs, path::PathBuf, time::Duration};
 
+use abracadapi_call::{Settings, Target};
+use abracadapi_mcp::{Options, ToolMode};
 use anyhow::{Context, Result};
-use api2sdk_call::{Settings, Target};
-use api2sdk_mcp::{Options, ToolMode};
 use clap::ValueEnum;
 
-/// How the variables with the credentials start: `API2SDK_TOKEN`. They are not
+/// How the variables with the credentials start: `ABRACADAPI_TOKEN`. They are not
 /// arguments because other programs can read the arguments of a process.
-const VARIABLES: &str = "API2SDK";
+const VARIABLES: &str = "ABRACADAPI";
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -72,5 +72,5 @@ pub fn run(args: Args) -> Result<()> {
         allow_path_slashes: args.allow_path_slashes,
     };
     let runtime = tokio::runtime::Runtime::new()?;
-    runtime.block_on(api2sdk_mcp::serve(api, target, &options))
+    runtime.block_on(abracadapi_mcp::serve(api, target, &options))
 }

@@ -1,8 +1,8 @@
 use std::{env, time::Duration};
 
+use abracadapi_plan::{NamedCredential, credentials, variable};
+use abracadapi_spec::{Api, Auth, OAuth};
 use anyhow::{Context, Result, bail};
-use api2sdk_plan::{NamedCredential, credentials, variable};
-use api2sdk_spec::{Api, Auth, OAuth};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use reqwest::{
     Certificate, Client, RequestBuilder, Response, StatusCode, Url,
@@ -58,7 +58,7 @@ impl Settings {
             credentials,
             grant,
             timeout: Duration::from_secs(60),
-            user_agent: concat!("api2sdk/", env!("CARGO_PKG_VERSION")).to_owned(),
+            user_agent: concat!("abracadapi/", env!("CARGO_PKG_VERSION")).to_owned(),
             ..Self::default()
         }
     }

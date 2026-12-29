@@ -1,9 +1,9 @@
 use std::path::{PathBuf, absolute};
 
+use abracadapi_skill::Skill;
 use anyhow::{Context, Result};
-use api2sdk_skill::Skill;
 
-use crate::output;
+use crate::{output, recipe::Recipe};
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -33,8 +33,11 @@ pub fn run(args: &Args) -> Result<()> {
     let base = args.base_url.clone().or_else(|| api.base_url.clone());
     let base = base.context("the document has no server address: pass --base-url")?;
     let skill = Skill { name: &name, base_url: base.trim_end_matches('/'), hidden_writes };
-    let files = api2sdk_skill::generate(&api, &skill)?;
-    output::write(&args.out, &files, &old)?;
+    let files = abracadapi_skill::generate(&api, &skill)?;
+    let recipe = Recipe::new("skill", &args.document, &args.out)
+        .with("--base-url", args.base_url.as_deref())
+        .with_choice(&args.only, args.allow_write);
+    output::write(&args.out, &files, &old, &recipe)?;
     println!("{}: {} operations", args.out.display(), api.operations.len());
     if hidden_writes > 0 {
         println!("{hidden_writes} operations that write were left out (--allow-write adds them)");

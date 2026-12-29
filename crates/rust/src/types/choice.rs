@@ -1,6 +1,6 @@
 //! A value that may be of several types: an `enum` with one variant for each.
 
-use api2sdk_spec::Object;
+use abracadapi_spec::Object;
 
 use super::{Hint, Kind, Side, Spot, Types};
 use crate::{

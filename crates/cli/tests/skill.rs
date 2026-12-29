@@ -1,4 +1,4 @@
-//! The folder that `api2sdk skill` writes.
+//! The folder that `abracadapi skill` writes.
 
 use std::{
     fs,
@@ -11,7 +11,7 @@ fn write(document: &str, out: &str, options: &[&str]) -> (PathBuf, Result<Output
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join(out);
     let _ = fs::remove_dir_all(&out);
     let document = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(document);
-    let mut command = Command::new(env!("CARGO_BIN_EXE_api2sdk"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_abracadapi"));
     let output = command.arg("skill").arg(document).arg("--out").arg(&out).args(options).output();
     (out, output)
 }

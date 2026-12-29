@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use api2sdk_plan::{Argument, Method, Named, Place, groups, variable};
-use api2sdk_spec::{Api, Auth, BodyKind, Document, Location, Operation, outline, summary};
+use abracadapi_plan::{Argument, Method, Named, Place, groups, variable};
+use abracadapi_spec::{Api, Auth, BodyKind, Document, Location, Operation, outline, summary};
 use clap::{Arg, ArgAction, Command};
 
 use crate::value;
@@ -152,7 +152,7 @@ fn common(api: &Api) -> Vec<Arg> {
 
 fn credentials_help(api: &Api, name: &str) -> String {
     let mut text = "Credentials, in variables of the environment:".to_owned();
-    for one in api2sdk_plan::credentials(api) {
+    for one in abracadapi_plan::credentials(api) {
         let what = if *one.auth == Auth::Basic { "  user:password" } else { "" };
         text.push_str(&format!("\n  {}{what}", variable(name, &one.name)));
     }

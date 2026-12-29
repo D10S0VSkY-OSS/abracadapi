@@ -2,8 +2,8 @@
 
 mod call;
 
-use api2sdk_plan::{Argument, Method as Plan, Named, Place as In, Reply, camel, pascal};
-use api2sdk_spec::{BodyKind, Field, Object, Operation, Type, summary};
+use abracadapi_plan::{Argument, Method as Plan, Named, Place as In, Reply, camel, pascal};
+use abracadapi_spec::{BodyKind, Field, Object, Operation, Type, summary};
 
 use crate::{
     layout::{Doc, fit, render, text},
