@@ -1,9 +1,12 @@
 PY := target/venv/bin
 OUT := target/python
 
-.PHONY: ci fmt lint test python
+.PHONY: ci fmt lint test python typescript go rust
 
-ci: fmt lint test python
+ci: fmt lint test python typescript go rust
+
+typescript go rust:
+	$(MAKE) -C tests/$@ ci
 
 fmt:
 	cargo fmt --all --check

@@ -97,11 +97,14 @@ dependencies = [
  "anyhow",
  "api2sdk-app",
  "api2sdk-call",
+ "api2sdk-go",
  "api2sdk-mcp",
  "api2sdk-plan",
- "api2sdk-sdk",
+ "api2sdk-python",
+ "api2sdk-rust",
  "api2sdk-skill",
  "api2sdk-spec",
+ "api2sdk-typescript",
  "clap",
  "serde_json",
  "tempfile",
@@ -137,6 +140,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "api2sdk-go"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "api2sdk-plan",
+ "api2sdk-spec",
+ "serde_json",
+]
+
+[[package]]
 name = "api2sdk-mcp"
 version = "0.1.0"
 dependencies = [
@@ -157,7 +170,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "api2sdk-sdk"
+name = "api2sdk-python"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "api2sdk-plan",
+ "api2sdk-spec",
+ "serde_json",
+]
+
+[[package]]
+name = "api2sdk-rust"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -183,6 +206,16 @@ dependencies = [
  "anyhow",
  "indexmap",
  "serde-saphyr",
+ "serde_json",
+]
+
+[[package]]
+name = "api2sdk-typescript"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "api2sdk-plan",
+ "api2sdk-spec",
  "serde_json",
 ]
 

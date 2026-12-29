@@ -15,7 +15,10 @@ api2sdk-call.workspace = true
 api2sdk-plan.workspace = true
 api2sdk-spec.workspace = true
 api2sdk-mcp.workspace = true
-api2sdk-sdk.workspace = true
+api2sdk-go.workspace = true
+api2sdk-python.workspace = true
+api2sdk-rust.workspace = true
+api2sdk-typescript.workspace = true
 api2sdk-skill.workspace = true
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }

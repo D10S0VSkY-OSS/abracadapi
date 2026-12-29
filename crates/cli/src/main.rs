@@ -21,7 +21,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Write a Python SDK
+    /// Write an SDK in Python, TypeScript, Go or Rust
     Build(sdk::Args),
     /// Write a skill that teaches an agent to call the API
     Skill(skill::Args),

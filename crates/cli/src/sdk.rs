@@ -1,8 +1,14 @@
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 use anyhow::{Result, bail};
 
+use api2sdk_spec::Api;
+use clap::ValueEnum;
+
 use crate::output;
+
+type Name = fn(&Api, Option<&str>) -> String;
+type Generate = fn(&Api, &str) -> BTreeMap<PathBuf, String>;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -11,9 +17,19 @@ pub struct Args {
     /// The folder of the SDK: a new one, or one that this tool wrote before
     #[arg(long)]
     out: PathBuf,
-    /// The name of the Python package [default: from the title of the API]
+    #[arg(long, value_enum, default_value = "python")]
+    lang: Language,
+    /// The name of the package [default: from the title of the API]
     #[arg(long)]
     package: Option<String>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Language {
+    Python,
+    Typescript,
+    Go,
+    Rust,
 }
 
 pub fn run(args: &Args) -> Result<()> {
@@ -22,8 +38,13 @@ pub fn run(args: &Args) -> Result<()> {
     if api.operations.is_empty() {
         bail!("the document has no operations");
     }
-    let package = api2sdk_sdk::package_name(&api, args.package.as_deref());
-    let files = api2sdk_sdk::generate(&api, &package);
+    let (name, generate): (Name, Generate) = match args.lang {
+        Language::Python => (api2sdk_python::package_name, api2sdk_python::generate),
+        Language::Typescript => (api2sdk_typescript::package_name, api2sdk_typescript::generate),
+        Language::Go => (api2sdk_go::package_name, api2sdk_go::generate),
+        Language::Rust => (api2sdk_rust::package_name, api2sdk_rust::generate),
+    };
+    let files = generate(&api, &name(&api, args.package.as_deref()));
     output::write(&args.out, &files, &old)?;
     let (operations, count) = (api.operations.len(), files.len());
     println!("{}: {operations} operations in {count} files", args.out.display());
