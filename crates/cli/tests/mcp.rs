@@ -2,10 +2,13 @@
 //! listens on this machine.
 
 #[cfg(test)]
+mod session;
+#[cfg(test)]
 mod support;
 
 use serde_json::{Value, json};
-use support::{Mcp, Reply, shop};
+use session::Mcp;
+use support::{Reply, shop};
 
 fn call(mcp: &mut Mcp, tool: &str, arguments: Value) -> (bool, String) {
     let result = mcp.ask("tools/call", json!({ "name": tool, "arguments": arguments }));

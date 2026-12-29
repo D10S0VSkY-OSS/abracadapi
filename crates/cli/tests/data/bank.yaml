@@ -1,0 +1,24 @@
+# An API with several credentials, and one of them changes an identifier for a token.
+openapi: 3.1.0
+info: { title: Bank API, version: "2.0" }
+servers: [{ url: "https://bank.test/v2" }]
+security: [{ login: [read] }]
+components:
+  securitySchemes:
+    app-key: { type: apiKey, in: query, name: key }
+    login:
+      type: oauth2
+      flows: { clientCredentials: { tokenUrl: /oauth/token, scopes: { read: Read, write: Write } } }
+    person: { type: http, scheme: basic }
+paths:
+  /me:
+    get:
+      operationId: getMe
+      tags: [accounts]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } } }
+  /rates:
+    get:
+      operationId: listRates
+      tags: [accounts]
+      security: [{ app-key: [], login: [] }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: number } } } } } }

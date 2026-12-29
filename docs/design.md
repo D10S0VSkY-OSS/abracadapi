@@ -1,10 +1,11 @@
 # api2sdk: design
 
-One Rust binary that turns an OpenAPI file into a Python SDK or a running MCP server.
-Status: accepted.
+One Rust binary that turns an OpenAPI file into an SDK (Python, TypeScript, Go or Rust), a command
+line program, a running MCP server or an agent skill. Status: accepted.
 
 ```bash
-uvx api2sdk build openapi.json --out my_api
+uvx api2sdk build openapi.json --out my_api --lang python
+uvx api2sdk cli openapi.json --out bin/my-api
 uvx api2sdk mcp openapi.json
 ```
 
@@ -21,16 +22,17 @@ uvx api2sdk mcp openapi.json
 
 | Goal | Target |
 |---|---|
-| Generate the Python SDK | under 1 s |
+| Generate an SDK, in any language | under 1 s |
+| Write the command line program | under 1 s |
 | Start the MCP server | under 0.2 s |
 | Search operations | under 50 ms |
 | "create a customer" on Stripe | the right operation comes first |
-| Generated SDK | passes `ruff check` and `ty` with no findings |
+| Generated SDK | no findings from the usual tools of its language |
 
 ## Not in the first version
 
-TypeScript (second version), other languages, MCP over HTTP, a hosted service, OpenAPI 2.0,
-importing the generator as a Python module, OAuth login flows. No telemetry, ever.
+MCP over HTTP, a hosted service, OpenAPI 2.0, importing the generator as a Python module, OAuth
+login in a browser, AWS signatures (SigV4). No telemetry, ever.
 
 ## Approaches
 
@@ -47,20 +49,26 @@ importing the generator as a Python module, OAuth login flows. No telemetry, eve
 
 ```
 crates/
-  spec/   reads OpenAPI 3.0 and 3.1 (JSON, YAML) into operations and types
-  sdk/    writes Python from those operations and types
-  mcp/    serves them
-  skill/  writes a skill that teaches an agent to call the API with curl
-  cli/    the binary: `build`, `mcp` and `skill`
+  spec/        reads OpenAPI 3.0 and 3.1 (JSON, YAML) into operations, types and credentials
+  plan/        decides the names: groups, methods, options and variables
+  python/ typescript/ go/ rust/   write an SDK each
+  call/        calls an operation: arguments, credentials, OAuth and HTTP
+  app/         the command line program that is generated
+  mcp/         serves the operations as tools
+  skill/       writes a skill that teaches an agent to call the API with curl
+  cli/         the binary: `build`, `cli`, `mcp` and `skill`
 ```
 
-`sdk`, `mcp` and `skill` depend on `spec` and never on each other.
+The generators share only `spec` and `plan`, and never depend on each other. `mcp` and `app` make their
+calls through `call`, so credentials and errors behave the same in both.
 
 **spec.** Every definition is read once and referenced by name. Nothing is expanded or copied per
 operation: that copying is what makes large specifications slow. Recursive types are normal input.
 An unsupported construct becomes a warning and a loose type (`Any`), never a silent omission.
 
-**sdk.** Plain, readable Python on httpx and Pydantic, with no dependency on this project:
+**python, typescript, go, rust.** Plain, readable code with no dependency on this project. Python uses
+httpx and Pydantic; TypeScript and Go, nothing else; Rust, reqwest, serde and Tokio. The behaviour is
+the same in the four, and each one has the same tests against a local server. In Python:
 
 ```python
 client = Github(token="...")
@@ -75,6 +83,17 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 - Pages follow the `Link` header. So does cursor pagination in the style of Stripe. A file to
   declare others and to rename methods is left for later.
 - `--out` must be empty or a folder this tool generated before; anything else is refused.
+
+**Credentials.** The security schemes that the operations use, the most used first.
+
+- The first is the option `token`; the others keep their name. OAuth with client credentials adds
+  `client_id`, `client_secret` and `scopes`. Each option has its variable: `SHOP_TOKEN`.
+- A client sends all the credentials that it has. If two use the same header, the first one wins.
+- The OAuth token is kept until it expires. After a 401 it is asked for again, once.
+
+**app.** The program is a copy of this binary with the document at its end, so there is nothing to
+compile and no toolchain to install. The cost: about 10 MB, and it works only on the kind of system that
+wrote it. It is read-only unless it is written with `--allow-write`.
 
 **mcp.** Over stdio, with the official Rust SDK (`rmcp`).
 
@@ -99,8 +118,9 @@ per operation. Read-only by default, and it names the variable of the credential
 
 - `rustfmt`, `clippy` with warnings as errors, `cargo deny` for licences and advisories; `unsafe`
   is forbidden in the workspace.
-- Tests: the generated SDK checked with `ruff` and `ty` and used against an API in memory, and a
-  document that tries to inject code. Before a release, the documents of APIs.guru by hand.
+- Tests: each generated SDK, checked with the tools of its language and used against a local API, and
+  a document that tries to inject code. Before a release, by hand: the documents of APIs.guru, and
+  real servers (Kubernetes, Keycloak, LocalStack and public test APIs).
 - Wheels for Linux (x86-64, ARM), macOS (Intel, Apple) and Windows, published to PyPI with trusted
   publishing from a tag. The same binaries are attached to the GitHub release.
 - `kibo_fwk` gains the `openapi` extra; `kibo sdk` and `kibo mcp` run this binary.
@@ -114,5 +134,6 @@ of ours.
 
 1. `spec`, checked against both specifications.
 2. `mcp`: usable by itself and proves the reading rules.
-3. `sdk` for Python.
-4. Release 0.1.0 and the `kibo_fwk` commands.
+3. The SDK for Python, and the skill.
+4. The command line program, and the SDKs for TypeScript, Go and Rust.
+5. Release 0.1.0 and the `kibo_fwk` commands.

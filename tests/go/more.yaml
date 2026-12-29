@@ -1,0 +1,68 @@
+# What the other documents do not have: unions, cursors, other bodies and repeated names.
+openapi: 3.1.0
+info: { title: More, version: "1" }
+components:
+  schemas:
+    Client: { type: object, required: [client, next], properties: { client: { type: string }, next: { $ref: "#/components/schemas/Client" } } }
+    Tree: { type: array, items: { $ref: "#/components/schemas/Tree" } }
+    Loop: { $ref: "#/components/schemas/Loop" }
+    Cat: { type: object, required: [kind, name], properties: { kind: { const: cat }, name: { type: string } } }
+    Dog: { type: object, required: [kind, name], properties: { kind: { const: dog }, name: { type: string } } }
+    Pet: { oneOf: [{ $ref: "#/components/schemas/Cat" }, { $ref: "#/components/schemas/Dog" }, { type: string }, { type: "null" }] }
+    PetFromCat: { type: string }
+    Page: { type: object, required: [data, has_more], properties: { data: { type: array, items: { $ref: "#/components/schemas/Pet" } }, has_more: { type: boolean } } }
+    Size: { type: integer, enum: [1, -1, 10] }
+    Mode: { anyOf: [{ type: string }, { type: string, enum: ["", "a", "A", ">="] }] }
+paths:
+  /pets:
+    get:
+      operationId: pets/list
+      tags: [pets]
+      parameters:
+        - { name: starting_after, in: query, schema: { type: string } }
+        - { name: type, in: query, style: pipeDelimited, explode: false, schema: { type: array, items: { $ref: "#/components/schemas/Mode" } } }
+        - { name: X-Size, in: header, schema: { $ref: "#/components/schemas/Size" } }
+        - { name: day, in: cookie, schema: { type: string, format: date } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Page" } } } } }
+    post:
+      operationId: pets/create
+      tags: [pets]
+      requestBody: { content: { application/merge-patch+json: { schema: { type: object, properties: { pet: { $ref: "#/components/schemas/Pet" }, "a,b": { type: integer }, "-": { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Client" } } } } }
+  /pets/{type}/{func}:
+    put:
+      operationId: pets/replace
+      deprecated: true
+      tags: [pets]
+      summary: "- [Replace]: ``it``"
+      description: "//go:build ignore */ import \"C\"\n\n+build ignore\n\n1. one"
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: [string, integer] } }
+        - { name: func, in: path, required: true, schema: { type: string, format: date-time } }
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object, required: [pet, sizes], properties: { pet: { $ref: "#/components/schemas/Pet" }, sizes: { type: array, items: { type: object, properties: { a: { type: integer } } } } } } } } }
+      responses: { "200": { description: ok, content: { text/plain: { schema: { type: string } } } } }
+  /tree?deep=1:
+    post:
+      operationId: files_linux/tree
+      tags: [files_linux]
+      parameters: [{ name: deep, in: query, schema: { type: integer } }]
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Tree" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Loop" } } } } }
+  /raw:
+    post:
+      operationId: files_linux/raw
+      tags: [files_linux]
+      requestBody: { required: true, content: { image/png: { schema: { type: string, format: binary } } } }
+      responses: { "200": { description: ok, content: { image/png: { schema: { type: string, format: binary } } } } }
+  /file:
+    post:
+      operationId: files_linux/file
+      tags: [files_linux]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: string, format: binary } } } }
+      responses: { "204": { description: ok } }
+  /text:
+    post:
+      operationId: files_linux/text
+      tags: [files_linux]
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: string } } } }
+      responses: { "204": { description: ok } }

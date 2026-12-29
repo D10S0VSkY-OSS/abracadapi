@@ -102,15 +102,17 @@ fn weigh(operation: &Operation) -> HashMap<String, f32> {
     fixed.iter().for_each(|part| add(part, 1.0));
     fixed.last().into_iter().for_each(|part| add(part, 2.0));
     operation.tags.iter().for_each(|tag| add(tag, 1.0));
-    add(action(&operation.method), 1.0);
+    add(action(operation), 1.0);
     let start = operation.description.char_indices().nth(400).map_or(usize::MAX, |(at, _)| at);
     add(operation.description.get(..start).unwrap_or(&operation.description), 0.4);
     weights
 }
 
 /// What the method does, in the words people search with.
-fn action(method: &str) -> &'static str {
-    match method {
+fn action(operation: &Operation) -> &'static str {
+    match operation.method.as_str() {
+        // The path of one thing ends in its id.
+        "GET" | "HEAD" if operation.path.ends_with('}') => "read",
         "GET" | "HEAD" => "read list",
         "POST" => "create",
         "PUT" | "PATCH" => "update",

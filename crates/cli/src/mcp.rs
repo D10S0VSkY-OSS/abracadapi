@@ -1,12 +1,13 @@
-use std::{env, path::PathBuf, time::Duration};
+use std::{fs, path::PathBuf, time::Duration};
 
 use anyhow::{Context, Result};
-use api2sdk_mcp::{Options, Target, ToolMode};
+use api2sdk_call::{Settings, Target};
+use api2sdk_mcp::{Options, ToolMode};
 use clap::ValueEnum;
 
-/// The variable that holds the credential. It is not an argument because other
-/// programs can read the arguments of a process.
-const TOKEN: &str = "API2SDK_TOKEN";
+/// How the variables with the credentials start: `API2SDK_TOKEN`. They are not
+/// arguments because other programs can read the arguments of a process.
+const VARIABLES: &str = "API2SDK";
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -30,6 +31,12 @@ pub struct Args {
     /// Seconds to wait for each answer
     #[arg(long, default_value_t = 60)]
     timeout: u64,
+    /// A header for every call, as in 'X-Tenant: a' (repeat it for more)
+    #[arg(long, value_name = "HEADER")]
+    header: Vec<String>,
+    /// Certificates in PEM to trust besides those of the system
+    #[arg(long, value_name = "FILE")]
+    ca_cert: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -43,10 +50,16 @@ pub fn run(args: Args) -> Result<()> {
     let api = crate::read(&args.document)?;
     let base = args.base_url.or_else(|| api.base_url.clone());
     let base = base.context("the document has no server address: pass --base-url")?;
-    let secret = env::var(TOKEN).ok().filter(|secret| !secret.is_empty());
-    let target = Target::new(&base, api.auth.clone(), secret, Duration::from_secs(args.timeout))?;
+    let certificates = args.ca_cert.map(fs::read).transpose().context("cannot read --ca-cert")?;
+    let target = Target::new(Settings {
+        timeout: Duration::from_secs(args.timeout),
+        base_url: base.clone(),
+        certificates,
+        headers: args.header,
+        ..Settings::from_env(&api, VARIABLES)
+    })?;
     if target.is_exposed() {
-        eprintln!("warning: {TOKEN} travels without encryption to {base}");
+        eprintln!("warning: the credential travels without encryption to {base}");
     }
     let options = Options {
         mode: match args.tools {

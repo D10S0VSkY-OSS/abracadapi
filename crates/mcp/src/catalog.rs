@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
+use api2sdk_call::Arguments;
 use api2sdk_spec::{Api, Operation};
 
-use crate::{Options, arguments::Arguments, search::Index};
+use crate::{Options, search::Index};
 
 /// With more operations than this, the agent searches instead of reading a list.
 const LISTED_AT_MOST: usize = 50;

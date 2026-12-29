@@ -3,6 +3,9 @@ use serde_json::Value;
 
 use crate::Document;
 
+/// Documents write it for JSON when nobody chose a type.
+const ANYTHING: &str = "*/*";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyKind {
     Json,
@@ -44,8 +47,13 @@ impl Body {
     pub(crate) fn read(doc: &Document, operation: &Value) -> Result<Option<Self>> {
         let Some(body) = operation.get("requestBody") else { return Ok(None) };
         let body = doc.resolve(body)?;
-        let order = [is_json, is_form, is_multipart, |_: &str| true];
-        let Some((content_type, schema)) = pick(body, &order) else { return Ok(None) };
+        // A merge patch takes the fields to change, so it goes before the other patches.
+        let is_merge = |name: &str| essence(name) == "application/merge-patch+json";
+        let order = [is_plain_json, is_merge, is_json, is_form, is_multipart, |_: &str| true];
+        let Some((mut content_type, schema)) = pick(body, &order) else { return Ok(None) };
+        if content_type == ANYTHING {
+            content_type = "application/json".to_owned();
+        }
         let kind = match content_type.as_str() {
             name if is_json(name) => BodyKind::Json,
             name if is_form(name) => BodyKind::Form,
@@ -104,9 +112,13 @@ fn essence(name: &str) -> &str {
     name.split(';').next().unwrap_or(name).trim()
 }
 
+fn is_plain_json(name: &str) -> bool {
+    essence(name) == "application/json"
+}
+
 fn is_json(name: &str) -> bool {
     let name = essence(name);
-    name == "application/json" || name.ends_with("+json") || name == "*/*"
+    name == "application/json" || name.ends_with("+json") || name == ANYTHING
 }
 
 fn is_form(name: &str) -> bool {

@@ -15,8 +15,14 @@ anyhow = "1"
 indexmap = "2"
 serde_json = { version = "1", features = ["preserve_order"] }
 api2sdk-spec = { path = "crates/spec" }
+api2sdk-app = { path = "crates/app" }
+api2sdk-plan = { path = "crates/plan" }
+api2sdk-call = { path = "crates/call" }
 api2sdk-mcp = { path = "crates/mcp" }
-api2sdk-sdk = { path = "crates/sdk" }
+api2sdk-python = { path = "crates/python" }
+api2sdk-typescript = { path = "crates/typescript" }
+api2sdk-go = { path = "crates/go" }
+api2sdk-rust = { path = "crates/rust" }
 api2sdk-skill = { path = "crates/skill" }
 
 [workspace.lints.rust]
@@ -33,3 +39,9 @@ indexing_slicing = "deny"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+# The tests read a very large YAML document.
+[profile.dev.package.serde-saphyr]
+opt-level = 2
+[profile.dev.package.granit-parser]
+opt-level = 2

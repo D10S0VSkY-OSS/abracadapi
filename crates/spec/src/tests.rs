@@ -33,6 +33,25 @@ fn refuses_what_it_cannot_read() {
 }
 
 #[test]
+fn reads_large_yaml_but_no_alias_bombs() {
+    let large = format!("openapi: 3.0.3\nx-all:\n{}", "- a\n".repeat(1_100_000));
+    assert!(Document::parse(&large).is_ok());
+
+    let mut bomb = "openapi: 3.0.3\nx0: &x0 [a, a, a, a, a, a, a, a, a, a]\n".to_owned();
+    for at in 1..12 {
+        let again = format!("*x{}, ", at - 1).repeat(10);
+        bomb += &format!("x{at}: &x{at} [{again}]\n");
+    }
+    assert!(Document::parse(&bomb).is_err());
+}
+
+#[test]
+fn reads_yaml_as_version_1_2() {
+    let document = Document::parse("openapi: 3.0.3\nx: [on, no, y, 1_0, true, 10]").unwrap();
+    assert_eq!(document.root()["x"], json!(["on", "no", "y", "1_0", true, 10]));
+}
+
+#[test]
 fn never_opens_other_files() {
     let document = Document::from_value(json!({ "openapi": "3.1.0" })).unwrap();
     for reference in ["other.yaml#/x", "file:///etc/passwd", "https://example.com/a.json"] {
@@ -102,7 +121,32 @@ fn finds_the_server_and_the_credential() {
         } },
     }));
     assert_eq!(api.base_url.as_deref(), Some("https://eu.test"));
-    assert_eq!(api.auth, Auth::Bearer);
+    assert_eq!(api.credentials.first().map(|one| &one.auth), Some(&Auth::Bearer));
+}
+
+#[test]
+fn a_key_that_says_bearer_is_a_token() {
+    let read = |about: &str| {
+        let key = json!({ "type": "apiKey", "in": "header", "name": "authorization", "description": about });
+        let api = api(json!({ "components": { "securitySchemes": { "key": key } } }));
+        api.credentials.first().map(|one| one.auth.clone())
+    };
+    assert_eq!(read("Bearer Token authentication"), Some(Auth::Bearer));
+    assert_eq!(read("Your key"), Some(Auth::Header("authorization".to_owned())));
+}
+
+#[test]
+fn chooses_the_content_type_of_a_body() {
+    let choose = |names: &[&str]| {
+        let content: serde_json::Map<_, _> =
+            names.iter().map(|name| ((*name).to_owned(), json!({}))).collect();
+        let call = json!({ "requestBody": { "required": true, "content": content } });
+        let api = api(json!({ "paths": { "/a": { "patch": call } } }));
+        api.operations.first().and_then(|one| one.body.clone()).map(|body| body.content_type)
+    };
+    let patches = ["application/json-patch+json", "application/merge-patch+json"];
+    assert_eq!(choose(&patches).as_deref(), Some("application/merge-patch+json"));
+    assert_eq!(choose(&["*/*"]).as_deref(), Some("application/json"));
 }
 
 #[test]

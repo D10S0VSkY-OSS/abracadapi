@@ -1,7 +1,8 @@
-use api2sdk_spec::outline;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
+use api2sdk_call::{Answer, Request, Target};
+use api2sdk_spec::outline;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     model::{
@@ -14,15 +15,39 @@ use rmcp::{
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Catalog, Target,
+    Catalog,
     catalog::Entry,
-    http::Answer,
-    request::Request,
     schema::{self, shorten},
 };
 
+/// More text than this fills the memory of the agent with one answer.
+const MAX_TEXT: usize = 100_000;
 /// Results of one search.
 const RESULTS: usize = 8;
+
+/// What the agent reads.
+struct Said {
+    ok: bool,
+    text: String,
+}
+
+fn told(answer: &Answer) -> Said {
+    let mut text = if answer.is_text() {
+        String::from_utf8_lossy(&answer.bytes).into_owned()
+    } else {
+        format!("({} bytes of {})", answer.bytes.len(), answer.content_type())
+    };
+    if text.len() > MAX_TEXT {
+        let total = text.len();
+        text.truncate(text.floor_char_boundary(MAX_TEXT));
+        text.push_str(&format!("\n… cut: {total} bytes in total. Ask for fewer results."));
+    }
+    let ok = answer.status.is_success();
+    if !ok || text.is_empty() {
+        text = format!("HTTP {}\n{text}", answer.status).trim_end().to_owned();
+    }
+    Said { ok, text }
+}
 
 pub struct Server {
     catalog: Catalog,
@@ -36,7 +61,7 @@ impl Server {
         Self { catalog, target, tools }
     }
 
-    async fn run(&self, name: &str, given: Map<String, Value>) -> Result<Answer> {
+    async fn run(&self, name: &str, given: Map<String, Value>) -> Result<Said> {
         let text = |key: &str| given.get(key).and_then(Value::as_str).unwrap_or_default();
         if !self.catalog.searchable {
             return self.call(name, given).await;
@@ -61,9 +86,11 @@ impl Server {
         self.catalog.find(name).with_context(hint)
     }
 
-    async fn call(&self, name: &str, given: Map<String, Value>) -> Result<Answer> {
+    async fn call(&self, name: &str, given: Map<String, Value>) -> Result<Said> {
         let entry = self.find(name)?;
-        self.target.send(Request::new(entry, &given, self.catalog.allow_path_slashes)?).await
+        let slashes = self.catalog.allow_path_slashes;
+        let request = Request::new(&entry.operation, &entry.arguments, &given, slashes)?;
+        Ok(told(&self.target.send(&request).await?))
     }
 
     fn search(&self, query: &str) -> Value {
@@ -123,7 +150,7 @@ impl ServerHandler for Server {
         _: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let done = self.run(&request.name, request.arguments.unwrap_or_default()).await;
-        let done = done.unwrap_or_else(|error| Answer { ok: false, text: format!("{error:#}") });
+        let done = done.unwrap_or_else(|error| Said { ok: false, text: format!("{error:#}") });
         let content = vec![ContentBlock::text(done.text)];
         let result =
             if done.ok { CallToolResult::success(content) } else { CallToolResult::error(content) };
@@ -131,8 +158,8 @@ impl ServerHandler for Server {
     }
 }
 
-fn answer(value: &Value) -> Answer {
-    Answer { ok: true, text: value.to_string() }
+fn answer(value: &Value) -> Said {
+    Said { ok: true, text: value.to_string() }
 }
 
 fn title(entry: &Entry) -> String {

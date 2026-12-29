@@ -1,20 +1,16 @@
 //! Serves an OpenAPI document as MCP tools over standard input and output.
 
-mod arguments;
 mod catalog;
-mod encode;
-mod http;
-mod request;
 mod schema;
 mod search;
 mod server;
 
 use anyhow::Result;
+use api2sdk_call::Target;
 use api2sdk_spec::Api;
 use rmcp::{ServiceExt, transport::stdio};
 
 pub use catalog::{Catalog, ToolMode};
-pub use http::Target;
 
 /// What the agent may see and do.
 #[derive(Debug, Clone, Default)]

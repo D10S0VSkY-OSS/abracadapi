@@ -1,6 +1,6 @@
 [package]
 name = "api2sdk"
-description = "Turn any OpenAPI file into a Python SDK, an MCP server or an agent skill"
+description = "Turn any OpenAPI file into SDKs, a command line program, an MCP server or an agent skill"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,15 +10,22 @@ repository.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+api2sdk-app.workspace = true
+api2sdk-call.workspace = true
+api2sdk-plan.workspace = true
 api2sdk-spec.workspace = true
 api2sdk-mcp.workspace = true
-api2sdk-sdk.workspace = true
+api2sdk-go.workspace = true
+api2sdk-python.workspace = true
+api2sdk-rust.workspace = true
+api2sdk-typescript.workspace = true
 api2sdk-skill.workspace = true
 clap = { version = "4", features = ["derive"] }
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }
 
 
 [dev-dependencies]
+tempfile = "3"
 serde_json.workspace = true
 
 [lints]

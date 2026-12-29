@@ -4,6 +4,7 @@
 //! operation: that copying is what makes large documents slow elsewhere.
 
 mod api;
+mod auth;
 mod document;
 mod media;
 mod operation;
@@ -14,7 +15,8 @@ mod prose;
 mod tests;
 mod types;
 
-pub use api::{Api, Auth};
+pub use api::Api;
+pub use auth::{Auth, Credential, OAuth};
 pub use document::Document;
 pub use media::{Body, BodyKind, Reply, ReplyKind};
 pub use operation::{Operation, fixed_parts, is_version};

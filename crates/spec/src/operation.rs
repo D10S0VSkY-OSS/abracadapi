@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use crate::{Body, Document, Parameter, Reply, parameter::text};
+use crate::{Body, Document, Parameter, Reply, auth, parameter::text};
 
 const METHODS: [&str; 7] = ["get", "head", "post", "put", "patch", "delete", "options"];
 
@@ -17,6 +17,8 @@ pub struct Operation {
     pub deprecated: bool,
     /// `security: []`: the operation needs no credential.
     pub public: bool,
+    /// The names of the credentials that it accepts.
+    pub credentials: Vec<String>,
     pub parameters: Vec<Parameter>,
     pub body: Option<Body>,
     pub reply: Reply,
@@ -74,6 +76,7 @@ impl Operation {
             tags: tags.filter_map(Value::as_str).map(str::to_owned).collect(),
             deprecated: op.get("deprecated").and_then(Value::as_bool).unwrap_or(false),
             public: op.get("security").and_then(Value::as_array).is_some_and(Vec::is_empty),
+            credentials: auth::asked(doc, op),
             parameters: parameters(doc, item, op)?,
             body: Body::read(doc, op).context("request body")?,
             reply: Reply::read(doc, op).context("responses")?,
@@ -112,8 +115,11 @@ pub fn fixed_parts(path: &str) -> Vec<&str> {
     parts.skip_while(|part| *part == "api" || is_version(part)).collect()
 }
 
-/// `v1`, `v2.1`
+/// `v1`, `v2.1`, `2015-03-31`
 pub fn is_version(part: &str) -> bool {
     let number = part.strip_prefix('v').unwrap_or_default();
-    number.starts_with(|c: char| c.is_ascii_digit())
+    let is_date = part.len() == 10
+        && part.split('-').map(str::len).eq([4, 2, 2])
+        && part.chars().all(|c| c.is_ascii_digit() || c == '-');
+    is_date || number.starts_with(|c: char| c.is_ascii_digit())
 }
