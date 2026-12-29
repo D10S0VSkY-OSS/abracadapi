@@ -14,6 +14,7 @@ use reqwest::{
 use crate::{
     oauth::{Grant, Tokens},
     request::{Part, Payload, Request},
+    session::Session,
 };
 
 const MAX_REDIRECTS: usize = 5;
@@ -49,10 +50,32 @@ impl Settings {
             let (client_id, client_secret) = pair?;
             let token_url = read("token_url").unwrap_or_else(|| oauth.token_url.clone());
             let scopes = read("scopes").unwrap_or_default();
-            Some(Grant { token_url, client_id, client_secret, scopes })
+            Some(Grant {
+                token_url,
+                client_id,
+                client_secret: Some(client_secret),
+                scopes,
+                session: None,
+            })
+        };
+        let of_login = || {
+            let session = Session::read(name)?;
+            Some(Grant {
+                token_url: session.token_url.clone(),
+                client_id: session.client_id.clone(),
+                client_secret: read("client_secret"),
+                scopes: String::new(),
+                session: Some(session),
+            })
         };
         // A token that the person already has needs no change.
-        let grant = api.oauth.as_ref().filter(|_| read("token").is_none()).and_then(grant);
+        let has_token = read("token").is_some();
+        let grant = api
+            .login
+            .as_ref()
+            .filter(|_| !has_token)
+            .and_then(|_| of_login())
+            .or_else(|| api.oauth.as_ref().filter(|_| !has_token).and_then(grant));
         Self {
             base_url: api.base_url.clone().unwrap_or_default(),
             credentials,

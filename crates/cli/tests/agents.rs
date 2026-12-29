@@ -85,7 +85,8 @@ fn a_document_at_an_address_is_saved_and_the_result_is_json() {
     let document = fs::read_to_string(SHOP).unwrap();
     let new = document.replace("created_at", "made_at");
     let replies = [&document, &new, &new].map(|text| Reply::ok(text));
-    let (url, _requests) = shop([Reply::redirect("")].into_iter().chain(replies).collect());
+    let (url, _requests) =
+        shop([Reply::new("302 Found\r\nlocation: /", "")].into_iter().chain(replies).collect());
     let read = |output: Output| -> Value {
         assert!(output.status.success(), "{output:?}");
         serde_json::from_slice(&output.stdout).unwrap()

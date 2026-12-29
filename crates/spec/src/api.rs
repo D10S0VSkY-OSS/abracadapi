@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use anyhow::{Result, bail};
 use serde_json::Value;
 
-use crate::{Credential, Document, OAuth, Operation, auth, parameter::text};
+use crate::{Credential, Document, Login, OAuth, Operation, auth, parameter::text};
 
 #[derive(Debug, Clone)]
 pub struct Api {
@@ -16,6 +16,8 @@ pub struct Api {
     pub credentials: Vec<Credential>,
     /// Where to change an identifier and a secret for the first credential.
     pub oauth: Option<OAuth>,
+    /// How a person gets a token with a browser.
+    pub login: Option<Login>,
     pub operations: Vec<Operation>,
     /// What could not be read, in words for the person running the tool.
     pub warnings: Vec<String>,
@@ -35,6 +37,7 @@ impl Api {
             base_url: base_url(&document),
             credentials: auth::credentials(&document, &operations),
             oauth: auth::oauth(&document),
+            login: auth::login(&document),
             operations,
             warnings,
             document,

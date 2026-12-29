@@ -66,7 +66,8 @@ fn a_path_value_cannot_reach_another_path() {
 #[test]
 fn a_redirect_to_another_host_is_not_followed() {
     let (other, stolen) = shop(vec![Reply::ok("[]")]);
-    let (url, _requests) = shop(vec![Reply::redirect(&other)]);
+    let (url, _requests) =
+        shop(vec![Reply::new(&format!("302 Found\r\nlocation: {other}/items"), "")]);
     let mut mcp = Mcp::start(&["--base-url", &url], Some("s3cret"));
     let (failed, text) = call(&mut mcp, "items_list", json!({}));
     assert!(failed && text.starts_with("HTTP 302"), "{text}");

@@ -138,7 +138,8 @@ fn a_redirect_to_another_host_is_not_followed() {
     let folder = tempfile::tempdir().unwrap();
     let program = write(SHOP, &folder, "shop", &[]);
     let (other, stolen) = shop(vec![Reply::ok("[]")]);
-    let (url, _requests) = shop(vec![Reply::redirect(&other)]);
+    let (url, _requests) =
+        shop(vec![Reply::new(&format!("302 Found\r\nlocation: {other}/items"), "")]);
     let words = ["items", "list", "--base-url", &url];
     let (is_ok, _, errors) = run(&program, &words, &[("SHOP_TOKEN", "s3cret")]);
     assert!(!is_ok && errors.contains("HTTP 302"), "{errors}");

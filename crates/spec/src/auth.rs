@@ -33,6 +33,15 @@ pub struct OAuth {
     pub scopes: Vec<String>,
 }
 
+/// A person opens a page, says yes, and the program gets a token (the authorization code flow).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Login {
+    /// The page and where its code is changed for a token.
+    Pages { authorization_url: String, token_url: String, scopes: Vec<String> },
+    /// The document that has both addresses (OpenID Connect).
+    Discover(String),
+}
+
 /// One credential per place, the most asked for first, and a bearer token when the
 /// document mentions none: many public documents leave it out.
 pub(crate) fn credentials(doc: &Document, operations: &[Operation]) -> Vec<Credential> {
@@ -95,6 +104,22 @@ pub(crate) fn oauth(doc: &Document) -> Option<OAuth> {
         let scopes = flow.get("scopes").and_then(Value::as_object);
         let scopes = scopes.into_iter().flat_map(|all| all.keys().cloned()).collect();
         Some(OAuth { token_url, scopes })
+    })
+}
+
+pub(crate) fn login(doc: &Document) -> Option<Login> {
+    schemes(doc).find_map(|(_, scheme)| {
+        if text(&scheme, "type") == "openIdConnect" {
+            let url = scheme.get("openIdConnectUrl")?.as_str()?;
+            return Some(Login::Discover(url.to_owned()));
+        }
+        let flow = scheme.pointer("/flows/authorizationCode")?;
+        let scopes = flow.get("scopes").and_then(Value::as_object);
+        Some(Login::Pages {
+            authorization_url: flow.get("authorizationUrl")?.as_str()?.to_owned(),
+            token_url: flow.get("tokenUrl")?.as_str()?.to_owned(),
+            scopes: scopes.into_iter().flat_map(|all| all.keys().cloned()).collect(),
+        })
     })
 }
 

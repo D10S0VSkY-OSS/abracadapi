@@ -3,6 +3,7 @@
 mod app;
 mod connect;
 mod diff;
+mod login;
 mod mcp;
 mod outcome;
 mod output;
@@ -43,7 +44,11 @@ enum Command {
     Update(update::Args),
     /// Give the API to a coding agent, or teach it to use abracadapi
     Connect(connect::Args),
-    /// Serve the API as MCP tools over standard input and output
+    /// Get the token of a person with a browser, for `mcp` and `connect`
+    Login(login::Args),
+    /// Forget the token of a login
+    Logout(login::Out),
+    /// Serve the API as MCP tools over standard input and output, or over HTTP
     Mcp(mcp::Args),
 }
 
@@ -61,6 +66,8 @@ fn run(command: Command) -> Result<Outcome> {
         Command::Build(args) => sdk::run(&args),
         Command::Skill(args) => skill::run(&args),
         Command::Mcp(args) => mcp::run(args).map(|()| Outcome::default()),
+        Command::Login(args) => login::run(&args),
+        Command::Logout(args) => login::out(&args),
         Command::Cli(args) => app::run(args),
         Command::Connect(args) => connect::run(&args),
         Command::Diff(args) => diff::run(&args),

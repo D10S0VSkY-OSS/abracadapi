@@ -17,7 +17,7 @@ mod tests;
 mod types;
 
 pub use api::Api;
-pub use auth::{Auth, Credential, OAuth};
+pub use auth::{Auth, Credential, Login, OAuth};
 pub use document::Document;
 pub use media::{Body, BodyKind, Reply, ReplyKind};
 pub use operation::{Operation, fixed_parts, is_version};
