@@ -255,3 +255,37 @@ fn the_fields_of_version_2_are_a_form() {
         assert_eq!(api.operations[0].parameters.len(), 1);
     }
 }
+
+#[test]
+fn an_api_that_is_signed_for_aws() {
+    let scheme = json!({
+        "type": "apiKey", "in": "header", "name": "Authorization",
+        "x-amazon-apigateway-authtype": "awsSigv4",
+    });
+    let read = |host: &str| {
+        let parameter = |name: &str| json!({ "name": name, "in": "header", "schema": {} });
+        let root = json!({
+            "openapi": "3.0.0",
+            "servers": [
+                { "url": format!("http://{host}") }, { "url": format!("https://{host}") },
+            ],
+            "components": { "securitySchemes": { "hmac": scheme } },
+            "paths": { "/a": { "get": { "parameters": [
+                parameter("X-Amz-Signature"), parameter("X-Amz-Target"),
+            ] } } },
+        });
+        Api::new(Document::from_value(root).unwrap()).unwrap()
+    };
+    for (host, service) in [
+        ("email.eu-west-1.amazonaws.com", "ses"),
+        ("box.s3.dualstack.eu-west-1.amazonaws.com", "s3"),
+        ("iam.amazonaws.com", "iam"),
+        ("api.shop.test", "execute-api"),
+    ] {
+        let api = read(host);
+        assert_eq!(api.credentials[0].auth, Auth::Aws(service.to_owned()));
+        assert_eq!(api.base_url, Some(format!("https://{host}")));
+        // The rest of them are written by the signature.
+        assert_eq!(api.operations[0].parameters.len(), 1);
+    }
+}

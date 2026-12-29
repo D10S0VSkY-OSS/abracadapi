@@ -56,6 +56,8 @@ pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
     let is_recursive = types.iter().any(|(_, text)| text.contains("Box<"));
     files.insert("src/lib.rs".to_owned(), client.write_lib(is_recursive));
     files.extend(types.map(|(name, text)| (format!("src/{name}"), text)));
+    let sign = client.is_signed().then_some(include_str!("../runtime/aws.rs"));
+    files.extend(sign.map(|text| ("src/aws.rs".to_owned(), text.to_owned())));
     files.extend(RUNTIME.map(|(name, text)| (format!("src/http/{name}"), text.to_owned())));
     files.extend(project::files(&api.version, &client, &resources));
     files.into_iter().map(|(name, text)| (PathBuf::from(name), text)).collect()

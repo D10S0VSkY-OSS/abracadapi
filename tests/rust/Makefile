@@ -12,6 +12,7 @@ ci:
 	$(BUILD) $(DATA)/shop.yaml --out $(OUT)/shop
 	$(BUILD) $(DATA)/hostile.yaml --out $(OUT)/evil --package evil
 	$(BUILD) $(DATA)/bank.yaml --out $(OUT)/bank
+	$(BUILD) $(DATA)/files.yaml --out $(OUT)/files
 	$(BUILD) zoo.yaml --out $(OUT)/zoo
 	$(CARGO) cargo fmt --all --check
 	$(CARGO) cargo clippy --quiet --workspace --all-targets --locked -- -D warnings

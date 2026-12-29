@@ -49,6 +49,7 @@ class AsyncBase(Base):
             fresh = await self._fresh()
             try:
                 request = self._http.build_request(**self._arguments(call, fresh))
+                request = self._signed(request, fresh)
                 response = await self._follow(request, stream)
             except httpx.TransportError as error:
                 failure = error

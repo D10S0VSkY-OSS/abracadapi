@@ -1,0 +1,37 @@
+# An API of AWS, which takes a signature in each request.
+openapi: 3.0.3
+info: { title: Files API, version: "1.0" }
+servers:
+  - { url: "http://s3.{region}.amazonaws.com", variables: { region: { default: eu-west-1 } } }
+  - { url: "https://s3.{region}.amazonaws.com", variables: { region: { default: eu-west-1 } } }
+security: [{ hmac: [] }]
+components:
+  securitySchemes:
+    hmac: { type: apiKey, in: header, name: Authorization, x-amazon-apigateway-authtype: awsSigv4 }
+  parameters:
+    box: { name: box, in: path, required: true, schema: { type: string } }
+    key: { name: key, in: path, required: true, schema: { type: string } }
+    date: { name: X-Amz-Date, in: header, schema: { type: string } }
+paths:
+  /{box}:
+    parameters: [{ $ref: "#/components/parameters/box" }, { $ref: "#/components/parameters/date" }]
+    put:
+      operationId: createBox
+      tags: [boxes]
+      responses: { "200": { description: ok } }
+    get:
+      operationId: listFiles
+      tags: [boxes]
+      parameters: [{ name: prefix, in: query, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { text/xml: { schema: { type: string } } } } }
+  /{box}/{key}:
+    parameters: [{ $ref: "#/components/parameters/box" }, { $ref: "#/components/parameters/key" }]
+    put:
+      operationId: writeFile
+      tags: [files]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } }
+      responses: { "200": { description: ok } }
+    get:
+      operationId: readFile
+      tags: [files]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } } }

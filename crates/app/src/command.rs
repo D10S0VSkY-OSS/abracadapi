@@ -163,7 +163,11 @@ fn common(api: &Api) -> Vec<Arg> {
 fn credentials_help(api: &Api, name: &str) -> String {
     let mut text = "Credentials, in variables of the environment:".to_owned();
     for one in abracadapi_plan::credentials(api) {
-        let what = if *one.auth == Auth::Basic { "  user:password" } else { "" };
+        let what = match one.auth {
+            Auth::Basic => "  user:password",
+            Auth::Aws(_) => "  KEY_ID:SECRET, or the variables of AWS",
+            _ => "",
+        };
         text.push_str(&format!("\n  {}{what}", variable(name, &one.name)));
     }
     if api.oauth.is_some() {

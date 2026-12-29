@@ -1,7 +1,9 @@
 //! Builds the request of a call, with its credentials.
 
+use std::time::SystemTime;
+
 use reqwest::{
-    RequestBuilder, Url,
+    Request, RequestBuilder, Url,
     header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderName, HeaderValue},
 };
 
@@ -14,7 +16,9 @@ impl Http {
         fresh: Option<&(Place, String)>,
         is_stream: bool,
     ) -> Result<Answer> {
-        let response = self.request(call, fresh)?.send().await?;
+        let mut request = self.request(call, fresh)?.build()?;
+        self.sign_aws(&mut request, fresh)?;
+        let response = self.0.client.execute(request).await?;
         Ok(Answer::read(response, is_stream).await?)
     }
 
@@ -34,6 +38,22 @@ impl Http {
         replace_query(&mut url, &query);
         let request = self.0.client.request(call.method.clone(), url);
         fill(request.headers(headers), &call.body)
+    }
+
+    fn sign_aws(&self, request: &mut Request, fresh: Option<&(Place, String)>) -> Result<()> {
+        let Some(signer) = self.0.signer else {
+            return Ok(());
+        };
+        let own = self.0.credentials.iter();
+        let own = own.map(|one| (one.place, one.secret.as_deref()));
+        let fresh = fresh.map(|(place, secret)| (*place, Some(secret.as_str())));
+        for (place, secret) in fresh.into_iter().chain(own) {
+            if let Place::Aws(service) = place {
+                let signed = signer(request, service, secret, SystemTime::now());
+                return signed.map_err(|reason| Error::Invalid(reason.to_owned()));
+            }
+        }
+        Ok(())
     }
 
     /// Puts each credential in its place; `fresh` goes before the others.
@@ -57,6 +77,7 @@ impl Http {
                     cookies.push((key.to_owned(), secret.clone()));
                     continue;
                 }
+                Place::Aws(_) => continue,
                 Place::Header(key) => (name(key)?, hidden(secret)?),
                 Place::Bearer => (AUTHORIZATION, hidden(&bearer(secret))?),
                 Place::Basic => (AUTHORIZATION, self.basic(secret)?),

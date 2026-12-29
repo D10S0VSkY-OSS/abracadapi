@@ -46,6 +46,11 @@ impl<'a> Client<'a> {
         }
     }
 
+    /// Whether each request is signed for AWS.
+    pub fn is_signed(&self) -> bool {
+        self.api.credentials.iter().any(|one| matches!(one.auth, Auth::Aws(_)))
+    }
+
     pub fn write(&self) -> String {
         let one = |r: &Resource| {
             let mut names = [format!("Async{}", r.class), r.class.clone()];
@@ -71,10 +76,11 @@ impl<'a> Client<'a> {
             Some(_) => ("import os\n", "from ._oauth import grant\n"),
             None => ("", ""),
         };
+        let sign = if self.is_signed() { "from ._aws import sign\n" } else { "" };
         let head = format!(
             "\"\"\"The clients.\"\"\"\n\nfrom __future__ import annotations\n\n{os}\
              from collections.abc import {{names}}\nfrom functools import cached_property\n\
-             from typing import TYPE_CHECKING\n\nimport httpx\n\nfrom ._async import AsyncBase\n\
+             from typing import TYPE_CHECKING\n\nimport httpx\n\nfrom ._async import AsyncBase\n{sign}\
              from ._base import Place\n{grant}from ._sync import SyncBase\n\n\
              if TYPE_CHECKING:\n{}\n_PLACES: list[tuple[Place, str, str]] = [\n{places}]\n",
             if types.is_empty() { "    pass\n" } else { &types },
@@ -117,10 +123,11 @@ impl<'a> Client<'a> {
             ),
             None => (String::new(), "None".to_owned()),
         };
+        let signer = if self.is_signed() { "\n    _signer = staticmethod(sign)\n" } else { "" };
         let mut out =
             format!("\n\nclass {prefix}{}({parent}):\n{}", self.class, docstring(&parts, 4));
         out.push_str(&format!(
-            "\n    def __init__(\n        self,\n        *,\n        \
+            "{signer}\n    def __init__(\n        self,\n        *,\n        \
              token: str | Callable[[], {token}] | None = None,\n{options}{oauth}        {base},\n        \
              timeout: float = 60.0,\n        max_retries: int = 2,\n        headers: Mapping[str, str] | None = None,\n        \
              idempotency_header: str | None = None,\n        \
@@ -144,7 +151,11 @@ impl<'a> Client<'a> {
     /// Which credential each option is.
     fn credentials_help(&self) -> String {
         let one = |one: &NamedCredential| {
-            let is_pair = if *one.auth == Auth::Basic { ", as ``user:password``" } else { "" };
+            let is_pair = match one.auth {
+                Auth::Basic => ", as ``user:password``",
+                Auth::Aws(_) => ", as ``KEY_ID:SECRET``",
+                _ => "",
+            };
             format!("``{}`` ({}{is_pair})", one.name, variable(&self.package, &one.name))
         };
         let all: Vec<String> = credentials(self.api).iter().map(one).collect();
@@ -197,5 +208,6 @@ fn place(auth: &Auth) -> (&'static str, &str) {
         Auth::Header(name) => ("header", name),
         Auth::Query(name) => ("query", name),
         Auth::Cookie(name) => ("cookie", name),
+        Auth::Aws(service) => ("aws", service),
     }
 }

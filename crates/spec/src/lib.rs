@@ -5,6 +5,7 @@
 
 mod api;
 mod auth;
+mod aws;
 mod document;
 mod media;
 mod operation;
@@ -18,6 +19,7 @@ mod types;
 
 pub use api::Api;
 pub use auth::{Auth, Credential, Login, OAuth};
+pub use aws::region;
 pub use document::Document;
 pub use media::{Body, BodyKind, Reply, ReplyKind};
 pub use operation::{Operation, fixed_parts, is_version};

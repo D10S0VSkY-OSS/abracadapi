@@ -1,8 +1,11 @@
-use std::{env, time::Duration};
+use std::{
+    env,
+    time::{Duration, SystemTime},
+};
 
 use abracadapi_plan::{NamedCredential, credentials, variable};
 use abracadapi_spec::{Api, Auth, OAuth};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Error, Result, bail};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use reqwest::{
     Certificate, Client, RequestBuilder, Response, StatusCode, Url,
@@ -12,6 +15,7 @@ use reqwest::{
 };
 
 use crate::{
+    aws,
     oauth::{Grant, Tokens},
     request::{Part, Payload, Request},
     session::Session,
@@ -43,7 +47,10 @@ impl Settings {
         let read = |option: &str| {
             env::var(variable(name, option)).ok().filter(|secret| !secret.is_empty())
         };
-        let one = |one: NamedCredential| Some((one.auth.clone(), read(&one.name)?));
+        let one = |one: NamedCredential| {
+            let of_aws = || aws::from_env().filter(|_| matches!(one.auth, Auth::Aws(_)));
+            Some((one.auth.clone(), read(&one.name).or_else(of_aws)?))
+        };
         let credentials: Vec<_> = credentials(api).into_iter().filter_map(one).collect();
         let pair = read("client_id").zip(read("client_secret"));
         let grant = |oauth: &OAuth| {
@@ -194,7 +201,17 @@ impl Target {
         let method = request.method.parse().context("unknown method")?;
         let builder = self.client.request(method, url).headers(headers);
         // The address may carry the credential, so it never reaches an error text.
-        fill(builder, &request.payload)?.send().await.map_err(|error| error.without_url().into())
+        let mut built =
+            fill(builder, &request.payload)?.build().map_err(reqwest::Error::without_url)?;
+        let mut all = self.credentials.iter();
+        let keys = all.find_map(|(auth, secret)| match auth {
+            Auth::Aws(service) => Some((service, secret)),
+            _ => None,
+        });
+        if let Some((service, secret)) = keys {
+            aws::sign(&mut built, service, Some(secret), SystemTime::now()).map_err(Error::msg)?;
+        }
+        self.client.execute(built).await.map_err(|error| error.without_url().into())
     }
 
     fn sign(&self, url: &mut Url, token: Option<&str>) -> Result<HeaderMap> {
@@ -204,6 +221,7 @@ impl Target {
         }
         for (auth, secret) in &self.credentials {
             let (name, value) = match auth {
+                Auth::Aws(_) => continue,
                 Auth::Bearer => (AUTHORIZATION, bearer(secret)),
                 Auth::Basic => (AUTHORIZATION, basic(secret)),
                 Auth::Header(name) => {

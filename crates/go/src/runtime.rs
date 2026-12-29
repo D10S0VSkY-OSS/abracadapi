@@ -26,6 +26,7 @@ const ALWAYS: &[(&str, &str)] = sources![
 
 /// Only when something uses them: the linters of Go refuse code that nobody calls.
 const SOMETIMES: &[(&str, &str)] = sources![
+    "aws.go",
     "choice.go",
     "cursor.go",
     "decode.go",

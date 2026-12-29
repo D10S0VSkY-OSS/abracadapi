@@ -12,13 +12,14 @@ import {
 } from "./exchange.js";
 import type { Grant } from "./oauth.js";
 import { nextLink, Page } from "./pages.js";
-import { type Call, prepare, type Secret } from "./request.js";
+import { type Call, type Prepared, prepare, type Secret } from "./request.js";
 import { keyed, sleep, waitBefore } from "./retry.js";
 import {
 	type CallOptions,
 	type Credential,
 	grantOf,
 	type Settings,
+	type Sign,
 	variable,
 } from "./settings.js";
 import { type Dict, isObject, parse } from "./values.js";
@@ -32,6 +33,7 @@ export class Connection {
 	readonly #headers: Dict<string>;
 	readonly #idempotencyHeader: string | undefined;
 	readonly #fetch: Fetch;
+	readonly #sign: Sign | undefined;
 
 	constructor(settings: Settings) {
 		this.#baseUrl = new URL(settings.baseUrl).href.replace(/\/+$/, "");
@@ -46,6 +48,7 @@ export class Connection {
 		this.#maxRetries = settings.maxRetries ?? 2;
 		this.#headers = settings.headers ?? {};
 		this.#idempotencyHeader = settings.idempotencyHeader;
+		this.#sign = settings.sign;
 		this.#fetch = settings.fetch ?? ((url, init) => fetch(url, init));
 	}
 
@@ -171,7 +174,10 @@ export class Connection {
 		for (const [name, value] of Object.entries(more)) {
 			headers.set(name, value);
 		}
-		const request = prepare(this.#baseUrl, call, headers, secrets);
+		const request = await this.#signed(
+			prepare(this.#baseUrl, call, headers, secrets),
+			secrets,
+		);
 		const { timeout = this.#timeout, signal } = options;
 		const answer = await exchange(
 			this.#fetch,
@@ -185,6 +191,14 @@ export class Connection {
 			};
 		}
 		return answer;
+	}
+
+	async #signed(request: Prepared, secrets: Secret[]): Promise<Prepared> {
+		const isKey = ({ place }: { place: string }) => place === "aws";
+		const service = this.#credentials.find(isKey)?.name;
+		return this.#sign && service !== undefined
+			? this.#sign(request, service, secrets.find(isKey)?.value)
+			: request;
 	}
 
 	/** The secrets of the moment, all those that the client has. */

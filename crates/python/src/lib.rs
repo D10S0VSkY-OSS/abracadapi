@@ -56,6 +56,8 @@ pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
         ("__init__.py", client.write_init()),
         ("py.typed", String::new()),
     ];
+    let sign = client.is_signed().then_some(include_str!("../runtime/_aws.py"));
+    files.extend(sign.map(|text| (format!("{package}/_aws.py"), text.to_owned())));
     let runtime = RUNTIME.map(|(name, text)| (name, text.to_owned()));
     files.extend(
         own.into_iter().chain(runtime).map(|(name, text)| (format!("{package}/{name}"), text)),

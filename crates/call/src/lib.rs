@@ -3,6 +3,15 @@
 mod arguments;
 mod download;
 mod encode;
+/// The same signature that the Rust SDK has.
+mod aws {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../rust/runtime/aws.rs"));
+
+    #[cfg(test)]
+    mod tests {
+        include!("aws_tests.rs");
+    }
+}
 mod http;
 mod login;
 mod oauth;

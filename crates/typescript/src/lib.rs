@@ -57,6 +57,8 @@ pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
     ]);
     files.extend(inputs.map(|text| ("src/inputs.ts".to_owned(), text)));
     files.extend(models.map(|text| ("src/models.ts".to_owned(), text)));
+    let sign = client.is_signed().then_some(include_str!("../runtime/aws.ts"));
+    files.extend(sign.map(|text| ("src/runtime/aws.ts".to_owned(), text.to_owned())));
     files.extend(RUNTIME.map(|(name, text)| (format!("src/runtime/{name}.ts"), text.to_owned())));
     files.extend(project::files(api, package, &client, &resources));
     files.extend(

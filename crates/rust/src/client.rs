@@ -46,6 +46,11 @@ impl<'a> Client<'a> {
         }
     }
 
+    /// Whether each request is signed for AWS.
+    pub fn is_signed(&self) -> bool {
+        self.credentials.iter().any(|(_, _, auth)| matches!(auth, Auth::Aws(_)))
+    }
+
     pub fn write(&self) -> String {
         let class = &self.class;
         let help =
@@ -69,7 +74,11 @@ impl<'a> Client<'a> {
     /// Which credential each option is.
     fn credentials_help(&self) -> String {
         let one = |(name, variable, auth): &(String, String, &Auth)| {
-            let is_pair = if **auth == Auth::Basic { ", as `user:password`" } else { "" };
+            let is_pair = match auth {
+                Auth::Basic => ", as `user:password`",
+                Auth::Aws(_) => ", as `KEY_ID:SECRET`",
+                _ => "",
+            };
             format!("`{name}` (`{variable}`{is_pair})")
         };
         let all: Vec<String> = self.credentials.iter().map(one).collect();
@@ -98,6 +107,9 @@ impl<'a> Client<'a> {
             let arguments = [string(name), place(auth), string(variable)];
             out.push_str(&layout::call(8, "settings.add", &arguments, ";"));
         }
+        if self.is_signed() {
+            out.push_str("        settings.signer = Some(crate::aws::sign);\n");
+        }
         if let Some(oauth) = &self.api.oauth {
             let mut set = |option: &str, function: &str, value: &str| {
                 let target = format!("settings.{option}");
@@ -114,7 +126,11 @@ impl<'a> Client<'a> {
     fn write_options(&self) -> String {
         let mut out = String::new();
         for (name, variable, auth) in &self.credentials {
-            let is_pair = if **auth == Auth::Basic { " As `user:password`." } else { "" };
+            let is_pair = match auth {
+                Auth::Basic => " As `user:password`.",
+                Auth::Aws(_) => " As `KEY_ID:SECRET`.",
+                _ => "",
+            };
             let about = docs(&[format!("A credential, or the variable `{variable}`.{is_pair}")], 4);
             out.push_str(&option(
                 &about,
@@ -135,6 +151,7 @@ impl<'a> Client<'a> {
         let class = &self.class;
         // `cargo doc` goes down through the types, and some APIs have long circles.
         let limit = if is_recursive { "#![recursion_limit = \"256\"]\n" } else { "" };
+        let aws = if self.is_signed() { "mod aws;\n" } else { "" };
         let about = [
             format!("Rust client for {}.", self.title.trim_end_matches('.')),
             format!(
@@ -143,7 +160,7 @@ impl<'a> Client<'a> {
             ),
         ];
         format!(
-            "{}\n#![forbid(unsafe_code)]\n{limit}\nmod client;\npub mod http;\npub mod models;\npub mod params;\n\
+            "{}\n#![forbid(unsafe_code)]\n{limit}\n{aws}mod client;\npub mod http;\npub mod models;\npub mod params;\n\
              pub mod resources;\n\n{}\
              pub use http::{{ApiError, Error, Events, File, Form, Page, Result, with_response}};\npub use reqwest;\n",
             comment(&about, "//!"),
@@ -177,6 +194,7 @@ fn place(auth: &Auth) -> String {
         Auth::Header(name) => format!("Place::Header({})", string(name)),
         Auth::Query(name) => format!("Place::Query({})", string(name)),
         Auth::Cookie(name) => format!("Place::Cookie({})", string(name)),
+        Auth::Aws(service) => format!("Place::Aws({})", string(service)),
     }
 }
 

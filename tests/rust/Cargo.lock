@@ -164,6 +164,7 @@ version = "0.0.0"
 dependencies = [
  "bank",
  "evil",
+ "files",
  "serde_json",
  "shop",
  "tokio",
@@ -231,6 +232,17 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "evil"
 version = "0.1.0"
 dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "files"
+version = "1.0.0"
+dependencies = [
+ "aws-lc-rs",
  "reqwest",
  "serde",
  "serde_json",

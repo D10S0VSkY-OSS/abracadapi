@@ -2,7 +2,7 @@
 
 import type { Fetch } from "./exchange.js";
 import { Grant } from "./oauth.js";
-import type { Secret } from "./request.js";
+import type { Prepared, Secret } from "./request.js";
 import type { Dict } from "./values.js";
 
 /** Options of one call. */
@@ -40,11 +40,19 @@ interface OAuth {
 	prefix: string;
 }
 
+/** Signs a request for a service of AWS. */
+export type Sign = (
+	request: Prepared,
+	service: string,
+	secret: string | undefined,
+) => Promise<Prepared>;
+
 export interface Settings {
 	baseUrl: string;
 	/** The first is the one that OAuth gives. */
 	credentials: Credential[];
 	oauth?: OAuth;
+	sign?: Sign;
 	timeout: number | undefined;
 	maxRetries: number | undefined;
 	headers: Dict<string> | undefined;
