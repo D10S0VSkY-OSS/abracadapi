@@ -1,0 +1,49 @@
+//! What makes the output a module: `go.mod` and `README.md`.
+
+use api2sdk_plan::variable;
+
+use crate::client::Client;
+
+pub fn files(client: &Client, module: &str) -> [(String, String); 2] {
+    [
+        ("go.mod".to_owned(), format!("module {module}\n\ngo 1.24\n")),
+        ("README.md".to_owned(), readme(client, module)),
+    ]
+}
+
+fn readme(client: &Client, module: &str) -> String {
+    let package = client.package;
+    let variable = variable(client.word, "token");
+    let example = client.services.iter().find_map(|service| service.example.clone());
+    let example = example.unwrap_or_else(|| "...".to_owned());
+    let title = client.title().replace(['<', '>', '[', ']', '`', '#'], "");
+    let base = match client.api.base_url {
+        Some(_) => String::new(),
+        None => format!("\n\t{package}.WithBaseURL(\"https://...\"),"),
+    };
+    let grant = match client.api.oauth {
+        Some(_) => format!(
+            "- `{package}.WithClientCredentials(id, secret)` asks for a token when it is needed, \
+             and again when it expires.\n"
+        ),
+        None => String::new(),
+    };
+    format!(
+        "# {title}\n\nGo client, written by [api2sdk](https://github.com/D10S0VSkY-OSS/api2sdk) \
+         from the OpenAPI document.\nChanges made here are lost when it is written again.\n\n\
+         ```go\nimport \"{module}\"\n\nclient, err := {package}.New({base}\n\t\
+         {package}.WithToken(\"...\"), // or the variable {variable}\n)\n\
+         result, err := client.{example}\n```\n\n\
+         - Values that may be left out: `{package}.Some(3)`, or `{package}.Null[int64]()` to send null.\n\
+         - Lists that come in pages: `for item, err := range page.All(ctx)` goes through all of them; \
+         `page.Items` is only the first.\n\
+         - Errors: `errors.Is(err, {package}.ErrNotFound)` and the rest. An `*{package}.APIError` has \
+         the status, the headers and the body.\n\
+         - Fields that the document does not mention are in `Extra`.\n\
+         {grant}\
+         - Calls that are safe to repeat are tried again, twice by default (`{package}.WithMaxRetries`).\n\
+         - A private certificate authority: `{package}.WithHTTPClient(&http.Client{{Transport: \
+         &http.Transport{{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{{RootCAs: \
+         pool}}}}}})`.\n"
+    )
+}

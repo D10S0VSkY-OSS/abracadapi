@@ -1,17 +1,69 @@
 //! Writes a Go SDK from an OpenAPI document.
 
+mod client;
+mod method;
+mod names;
+mod project;
+mod runtime;
+mod service;
+mod text;
+mod types;
+
 use std::{collections::BTreeMap, path::PathBuf};
 
 use api2sdk_plan::{groups, title};
-use api2sdk_spec::Api;
+use api2sdk_spec::{Api, without_accents};
 
-/// The name of the package: the one asked for, or the title of the API.
+use names::{Scope, exported};
+use types::{Declaration, Side, Types};
+
+/// A file of types longer than this is split by their first letter.
+const LONG: usize = 100_000;
+
+/// The path of the module: the one asked for, or the title of the API.
 pub fn package_name(api: &Api, asked: Option<&str>) -> String {
-    title(&api.title, asked).to_owned()
+    names::module(title(&api.title, asked))
 }
 
 /// Every file of the SDK, by its path inside the output folder.
-pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
-    let text = format!("{package}: {} groups\n", groups(&api.operations).len());
-    BTreeMap::from([(PathBuf::from("README.md"), text)])
+pub fn generate(api: &Api, module: &str) -> BTreeMap<PathBuf, String> {
+    let word = names::last_word(module);
+    let package = names::package(&word);
+    let mut types = Types::new(&api.document);
+    let (mut fields, mut names) = (Scope::default(), Scope::new(&runtime::files()));
+    let (mut files, mut services) = (BTreeMap::new(), Vec::new());
+    for group in groups(&api.operations) {
+        let name = names.file(&group.name);
+        let field = fields.unique(&exported(&group.name));
+        let (service, code) = service::write(group, field, &package, &mut types);
+        files.insert(format!("{name}.go"), text::file(&package, &code));
+        services.push(service);
+    }
+    let (output, input): (Vec<_>, Vec<_>) =
+        types.finish().into_iter().partition(|one| one.side == Side::Output);
+    for (name, all) in [("types", output), ("params", input)] {
+        files.extend(split(name, all, &package));
+    }
+    let client = client::Client { api, word: &word, package: &package, services: &services };
+    let code = client.write(&mut types);
+    files.insert("client.go".to_owned(), format!("{}{code}", text::HEADER));
+    types.files.extend(api.oauth.as_ref().map(|_| "oauth.go"));
+    files.extend(runtime::write(&package, &types.files));
+    // A single word is the name of the folder too, as Go people expect.
+    let module = if module.contains('/') { module } else { &package };
+    files.extend(project::files(&client, module));
+    files.into_iter().map(|(name, text)| (PathBuf::from(name), text)).collect()
+}
+
+fn split(name: &str, all: Vec<Declaration>, package: &str) -> Vec<(String, String)> {
+    let is_long = all.iter().map(|one| one.code.len()).sum::<usize>() > LONG;
+    let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for one in all {
+        let letter = without_accents(&one.name).chars().next().map(|c| c.to_ascii_lowercase());
+        let letter = letter.filter(char::is_ascii_lowercase).unwrap_or('x');
+        let file = if is_long { format!("{name}_{letter}.go") } else { format!("{name}.go") };
+        files.entry(file).or_default().push(one.code);
+    }
+    let write = |(name, all): (String, Vec<String>)| (name, text::file(package, &all.join("\n")));
+    files.into_iter().map(write).collect()
 }
