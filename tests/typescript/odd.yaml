@@ -1,0 +1,165 @@
+# Shapes that the other test documents do not have.
+openapi: 3.1.0
+info: { title: Odd things, version: v3 }
+servers: [{ url: /relative }]
+components:
+  schemas:
+    Tree:
+      {
+        type: object,
+        additionalProperties: { $ref: "#/components/schemas/Tree" },
+      }
+    Itself:
+      { oneOf: [{ $ref: "#/components/schemas/Itself" }, { type: string }] }
+    Note:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        size: { type: integer, enum: [1, 2] }
+        big: { type: integer, enum: [9007199254740993] }
+        tree: { $ref: "#/components/schemas/Tree" }
+        itself: { $ref: "#/components/schemas/Itself" }
+        text: { $ref: "#/components/schemas/Text" }
+        lost: { $ref: "#/components/schemas/a%20b" }
+    Text:
+      {
+        type: string,
+        description: "ends */ evil() @ts-ignore biome-ignore lint: no",
+      }
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      parameters:
+        - { name: starting_after, in: query, schema: { type: string } }
+        - { name: ending_before, in: query, schema: { type: string } }
+        - {
+            name: tags,
+            in: query,
+            style: pipeDelimited,
+            explode: false,
+            schema: { type: array, items: { type: string } },
+          }
+        - {
+            name: where,
+            in: query,
+            content:
+              {
+                application/json:
+                  { schema: { type: object, additionalProperties: true } },
+              },
+          }
+        - { name: then, in: query, schema: { type: string } }
+        - {
+            name: X-Ids,
+            in: header,
+            schema: { type: array, items: { type: integer } },
+          }
+        - { name: session, in: cookie, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, has_more]
+                properties:
+                  data:
+                    {
+                      type: array,
+                      items: { $ref: "#/components/schemas/Note" },
+                    }
+                  has_more: { type: boolean }
+  /notes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+      - { name: missing, in: path, required: true, schema: { type: integer } }
+    patch:
+      operationId: patchNote
+      tags: [notes]
+      deprecated: true
+      requestBody:
+        {
+          content:
+            {
+              application/merge-patch+json:
+                {
+                  schema:
+                    {
+                      type: object,
+                      properties:
+                        {
+                          __proto__: { type: string },
+                          size: { type: [integer, "null"] },
+                        },
+                    },
+                },
+            },
+        }
+      responses:
+        {
+          "200":
+            {
+              description: ok,
+              content:
+                {
+                  text/plain: { schema: { $ref: "#/components/schemas/Text" } },
+                },
+            },
+        }
+    put:
+      operationId: replaceNote
+      tags: [notes]
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/x-www-form-urlencoded:
+                {
+                  schema:
+                    {
+                      type: object,
+                      required: [lines],
+                      properties:
+                        {
+                          lines:
+                            {
+                              type: array,
+                              items:
+                                {
+                                  type: object,
+                                  properties: { text: { type: string } },
+                                },
+                            },
+                          tags: { type: array, items: { type: string } },
+                        },
+                    },
+                },
+            },
+        }
+      responses: { "204": { description: ok } }
+  /files:
+    post:
+      operationId: sendFile
+      tags: [files]
+      requestBody:
+        {
+          required: true,
+          content:
+            { application/pdf: { schema: { type: string, format: binary } } },
+        }
+      responses:
+        {
+          "200":
+            {
+              description: ok,
+              content:
+                {
+                  application/pdf: { schema: { type: string, format: binary } },
+                },
+            },
+        }
