@@ -30,7 +30,7 @@ impl Document {
         let root: Value = if text.trim_start().starts_with('{') {
             serde_json::from_str(text).context("the document is not valid JSON")?
         } else {
-            serde_saphyr::from_str(text).context("the document is not valid YAML")?
+            yaml(text).context("the document is not valid YAML")?
         };
         Self::from_value(root)
     }
@@ -95,4 +95,21 @@ fn percent_decode(text: &str) -> String {
         out.push(decoded.unwrap_or(byte));
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The limits of the reader grow with the document, so that a large one fits. What a small
+/// text can multiply, its aliases, keeps the limits of the library.
+fn yaml(text: &str) -> Result<Value> {
+    let usual = serde_saphyr::Budget::default();
+    let options = serde_saphyr::options! {
+        budget: serde_saphyr::budget! {
+            max_events: usual.max_events.max(text.len()),
+            max_nodes: usual.max_nodes.max(text.len()),
+            max_total_scalar_bytes: usual.max_total_scalar_bytes.max(text.len()),
+        },
+        // OpenAPI is YAML 1.2, where `on` and `no` are text.
+        strict_booleans: true,
+        allow_numeric_underscores: false,
+    };
+    Ok(serde_saphyr::from_str_with_options(text, options)?)
 }

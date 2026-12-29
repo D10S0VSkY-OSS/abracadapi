@@ -1,17 +1,30 @@
 # api2sdk
 
-Turn any OpenAPI file into a Python SDK, an MCP server or an agent skill. One small binary written
-in Rust: no account, no telemetry, nothing to configure.
+Turn any OpenAPI file into an SDK for Python, TypeScript, Go or Rust, a command line program, an MCP
+server or an agent skill. One small binary written in Rust: no account, no telemetry, nothing to
+configure.
 
 ```bash
-uvx api2sdk build openapi.json --out my_api      # a Python SDK
-uvx api2sdk mcp openapi.json                     # an MCP server, running
-uvx api2sdk skill openapi.json --out skills/my-api   # a skill for agents
+uvx api2sdk build openapi.json --out my_api                    # a Python SDK
+uvx api2sdk build openapi.json --lang typescript --out my-api  # or go, or rust
+uvx api2sdk cli openapi.json --out bin/my-api                  # a command line program
+uvx api2sdk mcp openapi.json                                   # an MCP server, running
+uvx api2sdk skill openapi.json --out skills/my-api             # a skill for agents
 ```
 
 It reads OpenAPI 3.0 and 3.1, in JSON or YAML.
 
-## Python SDK
+## SDKs
+
+The four have the same operations and behave the same way, each in the style of its language. They do
+not depend on this project: the code is yours.
+
+- Typed errors, timeouts, file uploads, server-sent events, and pages that follow each other.
+- Tries again only what is safe to repeat: GET, HEAD, PUT, DELETE, or a call refused with a 429.
+- An answer that does not match the document is an error that carries the answer.
+- `--out` has to be new, empty, or a folder that api2sdk wrote. Anything else is left alone.
+
+**Python**, with httpx and Pydantic. `AsyncMyApi` has the same methods with `await`.
 
 ```python
 from my_api import MyApi, NotFound
@@ -23,13 +36,70 @@ for issue in client.issues.list_for_repo("owner", "repo"):  # goes through every
     print(issue.title)
 ```
 
-`AsyncMyApi` has the same methods with `await`.
+**TypeScript**, with no dependencies, for Node 20.3 or later and Bun.
 
-- Typed with httpx and Pydantic, and with no dependency on this project: the code is yours.
-- Typed errors, timeouts, file uploads, server-sent events, and pages that follow each other.
-- Tries again only what is safe to repeat: GET, HEAD, PUT, DELETE, or a call refused with a 429.
-- An answer that does not match the document raises `UnexpectedReply`, with the answer in `.body`.
-- `--out` has to be new, empty, or a folder that api2sdk wrote. Anything else is left alone.
+```ts
+import { MyApi, NotFound } from "my-api";
+
+const client = new MyApi({ token: "..." });
+const issue = await client.issues.create("owner", "repo", { title: "Bug" });
+
+for await (const issue of await client.issues.listForRepo("owner", "repo")) console.log(issue.title);
+```
+
+**Go**, with the standard library only. `--package github.com/acme/myapi` gives the module path.
+
+```go
+client, err := myapi.New(myapi.WithToken("..."))
+issue, err := client.Issues.Create(ctx, "owner", "repo", myapi.IssuesCreateParams{Title: "Bug"})
+if errors.Is(err, myapi.ErrNotFound) { ... }
+
+page, err := client.Issues.ListForRepo(ctx, "owner", "repo", myapi.IssuesListForRepoParams{})
+for issue, err := range page.All(ctx) { ... }
+```
+
+**Rust**, with reqwest, serde and Tokio.
+
+```rust
+let client = MyApi::builder().token("...").build()?;
+let issue = client.issues().create("owner", "repo", IssuesCreate::new("Bug")).await?;
+
+let mut page = client.issues().list_for_repo("owner", "repo", Default::default()).await?;
+while let Some(issue) = page.next().await { println!("{}", issue?.title); }
+```
+
+## Command line program
+
+```bash
+api2sdk cli openapi.json --allow-write --out bin/shop
+
+export SHOP_TOKEN=...
+bin/shop items list --page 2
+bin/shop items create --kind toy --price 9.5   # or --body @item.json
+bin/shop completion zsh
+```
+
+One file that runs by itself, on the kind of system where it was written. Nothing is compiled, so it
+is ready in under a second for most APIs. It is read-only unless you pass `--allow-write`. When the
+API answers with an error, so does the program: its exit code is not zero.
+
+## Credentials
+
+The document decides the options. Each one has its variable, such as `SHOP_TOKEN`.
+
+| In the document | What you give |
+|---|---|
+| Bearer or JWT | `token`. In the SDKs it can also be a function that returns a fresh one |
+| API key, in a header, the query or a cookie | `token` |
+| Basic | `token`, as `user:password` |
+| OAuth 2.0, client credentials | `client_id`, `client_secret` and `scopes`. The token is asked for, kept and renewed |
+| Several | the main one is `token`, and the others have their own name. All that you give are sent |
+
+- For an API with interactive OAuth, get the token elsewhere and pass it: api2sdk opens no login page.
+  It does not sign requests for AWS (SigV4) either.
+- Credentials go only to the host of the API. OAuth tokens are asked for over HTTPS, or on localhost.
+- For a private certificate authority, the program and the MCP server have `--ca-cert`, and the SDKs
+  take your own HTTP client. In Node, use `NODE_EXTRA_CA_CERTS`.
 
 ## MCP server
 
@@ -48,7 +118,7 @@ for issue in client.issues.list_for_repo("owner", "repo"):  # goes through every
 - Up to 50 operations, one tool each. With more, three tools: `search`, `describe` and `call`, so
   that a large API does not fill the context of the agent.
 - Read-only: `--allow-write` adds the operations that create, change or delete.
-- `--only TAG` offers one part of the API.
+- `--only TAG` offers one part of the API, and `--header 'X-Tenant: a'` goes with every call.
 
 ## Skill
 
@@ -60,20 +130,32 @@ read-only unless you pass `--allow-write`, and it never contains the credential.
 
 Measured on a laptop, from start to end of the command:
 
-| API | Operations | Python SDK | Skill | MCP server ready |
-|---|---|---|---|---|
-| Stripe | 612 | 0.3 s | 0.2 s | 0.1 s |
-| GitHub | 1,307 | 0.4 s | 0.3 s | 0.2 s |
-| Microsoft Graph (33 MB) | 11,422 | 3.1 s | 1.5 s | 0.6 s |
+| | Stripe | GitHub | Microsoft Graph |
+|---|---|---|---|
+| Operations | 612 | 1,307 | 18,243 |
+| Document | 8 MB, JSON | 15 MB, JSON | 45 MB, YAML |
+| Python SDK | 0.3 s | 0.3 s | 5.2 s |
+| TypeScript SDK | 0.3 s | 0.3 s | 5.4 s |
+| Go SDK | 0.5 s | 0.4 s | 5.4 s |
+| Rust SDK | 0.5 s | 0.4 s | 6.5 s |
+| Command line program | 0.2 s | 0.4 s | 3.8 s |
+| Skill | 0.1 s | 0.2 s | 3.5 s |
+| MCP server ready | 0.1 s | 0.1 s | 2.7 s |
 
-Tried with the 1,515 OpenAPI 3 documents of [APIs.guru](https://apis.guru). Eleven have no
-operations. For the other 1,504, `ruff` and `ty` find nothing in the SDK, every class loads, and
-each method can be called, with and without `async`. Half of them take less than 10 ms.
+## Tests
+
+- **1,504 APIs**: all the documents of [APIs.guru](https://apis.guru) that are OpenAPI 3 and have
+  operations. For all of them, `ruff` and `ty` find nothing in the Python SDK, nor `gofmt` and
+  `go vet` in the Go one, nor `tsc` in the TypeScript one. Rust takes longer to compile: `clippy`
+  finds nothing in the 729 tried.
+- **Real servers**: the four SDKs, the program and the MCP server create, change and delete things in
+  Kubernetes, Keycloak, AWS Lambda (on LocalStack), Petstore and Restful Booker. Between them they
+  ask for a JWT, OAuth, an API key, a cookie or basic credentials.
 
 ## Security
 
 - The document is not trusted. Its text cannot become code in the SDK, the skill or a request, and
-  tests try it.
+  tests try it in the four languages.
 - The MCP server takes the credential from the environment, and sends it only to the host of the API.
 - A value cannot add segments to a path.
 - References to other files or addresses are refused.
@@ -81,7 +163,7 @@ each method can be called, with and without `async`. Half of them take less than
 
 ## Not yet
 
-TypeScript, MCP over HTTP, OAuth login, OpenAPI 2.0 and settings to rename methods.
+MCP over HTTP, interactive OAuth login, AWS signatures, OpenAPI 2.0 and settings to rename methods.
 
 ## Licence
 

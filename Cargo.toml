@@ -39,3 +39,9 @@ indexing_slicing = "deny"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+# The tests read a very large YAML document.
+[profile.dev.package.serde-saphyr]
+opt-level = 2
+[profile.dev.package.granit-parser]
+opt-level = 2

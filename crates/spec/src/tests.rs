@@ -33,6 +33,25 @@ fn refuses_what_it_cannot_read() {
 }
 
 #[test]
+fn reads_large_yaml_but_no_alias_bombs() {
+    let large = format!("openapi: 3.0.3\nx-all:\n{}", "- a\n".repeat(1_100_000));
+    assert!(Document::parse(&large).is_ok());
+
+    let mut bomb = "openapi: 3.0.3\nx0: &x0 [a, a, a, a, a, a, a, a, a, a]\n".to_owned();
+    for at in 1..12 {
+        let again = format!("*x{}, ", at - 1).repeat(10);
+        bomb += &format!("x{at}: &x{at} [{again}]\n");
+    }
+    assert!(Document::parse(&bomb).is_err());
+}
+
+#[test]
+fn reads_yaml_as_version_1_2() {
+    let document = Document::parse("openapi: 3.0.3\nx: [on, no, y, 1_0, true, 10]").unwrap();
+    assert_eq!(document.root()["x"], json!(["on", "no", "y", "1_0", true, 10]));
+}
+
+#[test]
 fn never_opens_other_files() {
     let document = Document::from_value(json!({ "openapi": "3.1.0" })).unwrap();
     for reference in ["other.yaml#/x", "file:///etc/passwd", "https://example.com/a.json"] {
