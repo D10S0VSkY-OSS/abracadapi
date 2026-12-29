@@ -1,17 +1,70 @@
 //! Writes a Rust SDK from an OpenAPI document.
 
+mod client;
+mod docs;
+mod layout;
+mod method;
+mod names;
+mod project;
+mod resource;
+mod text;
+mod types;
+
 use std::{collections::BTreeMap, path::PathBuf};
 
 use api2sdk_plan::{groups, title};
 use api2sdk_spec::Api;
 
+/// The parts of the SDK that do not depend on the API.
+const RUNTIME: [(&str, &str); 11] = [
+    ("mod.rs", include_str!("../runtime/mod.rs")),
+    ("call.rs", include_str!("../runtime/call.rs")),
+    ("error.rs", include_str!("../runtime/error.rs")),
+    ("events.rs", include_str!("../runtime/events.rs")),
+    ("form.rs", include_str!("../runtime/form.rs")),
+    ("oauth.rs", include_str!("../runtime/oauth.rs")),
+    ("page.rs", include_str!("../runtime/page.rs")),
+    ("retry.rs", include_str!("../runtime/retry.rs")),
+    ("settings.rs", include_str!("../runtime/settings.rs")),
+    ("sign.rs", include_str!("../runtime/sign.rs")),
+    ("values.rs", include_str!("../runtime/values.rs")),
+];
+
 /// The name of the package: the one asked for, or the title of the API.
 pub fn package_name(api: &Api, asked: Option<&str>) -> String {
-    title(&api.title, asked).to_owned()
+    names::package(title(&api.title, asked))
 }
 
 /// Every file of the SDK, by its path inside the output folder.
 pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
-    let text = format!("{package}: {} groups\n", groups(&api.operations).len());
-    BTreeMap::from([(PathBuf::from("README.md"), text)])
+    let mut types = types::Types::new(&api.document);
+    let mut files = BTreeMap::new();
+    let mut resources = Vec::new();
+    let (mut scope, mut classes) = (names::of_client(), names::Classes::of_types());
+    for group in groups(&api.operations) {
+        let class = classes.unique(&names::class(&group.name));
+        let name = scope.unique(&group.name);
+        let (resource, text) = resource::write(name, class, group.methods, &mut types);
+        files.insert(format!("src/resources/{}.rs", resource.name), text);
+        resources.push(resource);
+    }
+    let client = client::Client::new(api, package, &resources);
+    files.insert("src/resources/mod.rs".to_owned(), modules(&resources));
+    files.insert("src/client.rs".to_owned(), client.write());
+    let types = types.finish();
+    let is_recursive = types.iter().any(|(_, text)| text.contains("Box<"));
+    files.insert("src/lib.rs".to_owned(), client.write_lib(is_recursive));
+    files.extend(types.map(|(name, text)| (format!("src/{name}"), text)));
+    files.extend(RUNTIME.map(|(name, text)| (format!("src/http/{name}"), text.to_owned())));
+    files.extend(project::files(&api.version, &client, &resources));
+    files.into_iter().map(|(name, text)| (PathBuf::from(name), text)).collect()
+}
+
+fn modules(resources: &[resource::Resource]) -> String {
+    let mut all: Vec<_> = resources.iter().map(|one| (&one.name, &one.class)).collect();
+    all.sort_by_key(|(name, _)| layout::order(name));
+    let files: String = all.iter().map(|(name, _)| format!("mod {name};\n")).collect();
+    let uses: String =
+        all.iter().map(|(name, class)| format!("pub use {name}::{class};\n")).collect();
+    format!("//! The operations, by group.\n\n{files}\n{uses}")
 }

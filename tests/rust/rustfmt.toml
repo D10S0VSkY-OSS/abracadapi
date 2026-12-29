@@ -1,0 +1,2 @@
+# What everybody has. Without this file, the one of the repository would be used.
+use_small_heuristics = "Default"
