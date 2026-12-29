@@ -1,0 +1,34 @@
+name: abracadapi
+description: Writes the SDKs again when the OpenAPI document changes, and opens a pull request
+branding: { icon: refresh-cw, color: purple }
+inputs:
+  document-url:
+    description: Where the last version of the document is published, over HTTPS
+    required: true
+  folder:
+    description: The folder with the SDKs, skills and programs
+    default: "."
+  version:
+    description: The version of abracadapi
+    default: latest
+  token:
+    description: Needs to write contents and pull requests
+    default: ${{ github.token }}
+outputs:
+  pull-request:
+    description: Its address, or nothing when the document has not changed
+    value: ${{ steps.update.outputs.pull-request }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: false
+    - id: update
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/action/update.sh"'
+      env:
+        ABRACADAPI: uvx abracadapi@${{ inputs.version }}
+        DOCUMENT_URL: ${{ inputs.document-url }}
+        FOLDER: ${{ inputs.folder }}
+        GH_TOKEN: ${{ inputs.token }}

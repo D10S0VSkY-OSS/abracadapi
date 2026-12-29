@@ -55,8 +55,9 @@ crates/
   call/        calls an operation: arguments, credentials, OAuth and HTTP
   app/         the command line program that is generated
   mcp/         serves the operations as tools
+  diff/        compares two versions of an API and says what breaks
   skill/       writes a skill that teaches an agent to call the API with curl
-  cli/         the binary: `build`, `cli`, `mcp` and `skill`
+  cli/         the binary: `build`, `cli`, `mcp`, `skill`, `diff` and `update`
 ```
 
 The generators share only `spec` and `plan`, and never depend on each other. `mcp` and `app` make their
@@ -94,6 +95,17 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 **app.** The program is a copy of this binary with the document at its end, so there is nothing to
 compile and no toolchain to install. The cost: about 10 MB, and it works only on the kind of system that
 wrote it. It is read-only unless it is written with `--allow-write`.
+
+**The second day.** What is written keeps the command that wrote it, in `.abracadapi` or inside the
+program, with the document as a relative path. `update` repeats those commands. There is no settings
+file to learn, and a path that would show the folders of the machine is not kept.
+
+- `diff` compares what the SDKs offer: names, arguments, types and answers. What is safe depends on the
+  direction: a new optional value is fine in what is sent, and a value that may be missing breaks who
+  reads it.
+- A type that stops accepting or starts returning something is breaking, even if some languages would
+  not notice it.
+- `action.yml` runs `update` on GitHub and keeps one pull request.
 
 **mcp.** Over stdio, with the official Rust SDK (`rmcp`).
 

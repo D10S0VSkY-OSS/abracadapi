@@ -1,9 +1,9 @@
 PY := target/venv/bin
 OUT := target/python
 
-.PHONY: ci fmt lint test python typescript go rust
+.PHONY: ci fmt lint test python typescript go rust action
 
-ci: fmt lint test python typescript go rust
+ci: fmt lint test python typescript go rust action
 
 typescript go rust:
 	$(MAKE) -C tests/$@ ci
@@ -16,6 +16,11 @@ lint:
 
 test:
 	cargo test --workspace --locked --quiet
+
+# The pull request of `action.yml`.
+action:
+	cargo build --quiet --locked -p abracadapi
+	tests/action/test.sh
 
 # Writes three SDKs and uses them as anybody would.
 python: target/venv
