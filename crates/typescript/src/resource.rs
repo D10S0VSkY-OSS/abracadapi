@@ -1,5 +1,7 @@
 //! One file of operations: a class, and the types that only its methods use.
 
+use std::collections::BTreeSet;
+
 use api2sdk_plan::{Group, Scope, camel, pascal};
 
 use crate::{
@@ -18,10 +20,6 @@ pub struct Resource {
     pub example: Option<(String, bool)>,
     pub text: String,
 }
-
-/// The parts of `runtime/values.ts` that code calls, and how the code says it.
-const HELPERS: [(&str, &str); 3] =
-    [("record", ": record(["), ("segment", "${segment("), ("styled", " styled(")];
 
 impl Resource {
     /// `scope` has the names of the groups before this one.
@@ -46,12 +44,13 @@ impl Resource {
             code.push('\n');
             code.push_str(&written);
         }
+        let helpers = methods.iter().flat_map(Method::helpers).collect();
         let text = format!(
             "/** The operations of `{}`. */\n\n{}{declared}\nexport class {class} {{\n\
              \treadonly #client: Connection;\n\n\tconstructor(client: Connection) {{\n\
              \t\tthis.#client = client;\n\t}}\n{code}}}\n",
             group.name,
-            imports(&code, &places)
+            imports(&helpers, &places)
         );
         let example = methods.iter().find_map(Method::example);
         Self {
@@ -64,9 +63,8 @@ impl Resource {
     }
 }
 
-fn imports(code: &str, places: &Places) -> String {
-    let uses: std::collections::BTreeSet<&str> =
-        places.output.uses.union(&places.input.uses).copied().collect();
+fn imports(helpers: &BTreeSet<&str>, places: &Places) -> String {
+    let uses: BTreeSet<&str> = places.output.uses.union(&places.input.uses).copied().collect();
     let mut out = String::new();
     for module in ["inputs", "models"].into_iter().filter(|name| uses.contains(name)) {
         out.push_str(&format!("import type * as {module} from \"../{module}.js\";\n"));
@@ -74,11 +72,6 @@ fn imports(code: &str, places: &Places) -> String {
     out.push_str("import type { Connection } from \"../runtime/connection.js\";\n");
     out.push_str(&types_import("../runtime/pages.js", &uses, &["Page"]));
     out.push_str("import type { CallOptions } from \"../runtime/settings.js\";\n");
-    // Without the comments, where a text could look like code.
-    let code: String =
-        code.lines().filter(|line| !line.trim_start().starts_with(['*', '/'])).collect();
-    let helpers: Vec<&str> =
-        HELPERS.iter().filter(|(_, mark)| code.contains(mark)).map(|(name, _)| *name).collect();
     let types = ["Dict", "Upload"].into_iter().filter(|name| uses.contains(name));
     if helpers.is_empty() {
         out.push_str(&types_import("../runtime/values.js", &uses, &["Dict", "Upload"]));

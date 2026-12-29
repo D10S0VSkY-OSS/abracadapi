@@ -62,14 +62,25 @@ fn readme(package: &str, client: &Client, resources: &[Resource]) -> String {
         ),
         _ => String::new(),
     };
-    let Client { class, variable, needs_address, .. } = client;
-    let address = if *needs_address { "\tbaseUrl: \"https://...\",\n" } else { "" };
     include_str!("../project/README.md")
-        .replace("{address}", address)
+        .replace("{client}", &new_client(client))
         .replace("{call}", &call)
-        .replace("{class}", class)
+        .replace("{class}", &client.class)
         .replace("{package}", package)
-        .replace("{variable}", variable)
         .replace("{pages}", &pages)
         .replace("{title}", &title)
+}
+
+/// The first lines of the example.
+fn new_client(client: &Client) -> String {
+    let Client { class, variable, needs_address, .. } = client;
+    let start = format!("const client = new {class}({{");
+    // A name this long goes in its own line, as the formatter writes it.
+    let (start, tabs) = match start.len() <= 80 {
+        true => (start, ""),
+        false => (format!("const client =\n\tnew {class}({{"), "\t"),
+    };
+    let address = format!("{tabs}\tbaseUrl: \"https://...\",\n");
+    let address = if *needs_address { &address } else { "" };
+    format!("{start}\n{address}{tabs}\ttoken: \"...\", // or the variable {variable}\n{tabs}}});")
 }

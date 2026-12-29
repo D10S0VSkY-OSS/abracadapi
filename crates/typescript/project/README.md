@@ -9,9 +9,7 @@ It has no dependencies and runs in Node 20.3 or later, Bun, Deno and browsers. B
 ```ts
 import { {class} } from "{package}";
 
-const client = new {class}({
-{address}	token: "...", // or the variable {variable}
-});
+{client}
 await client.{call};
 ```
 

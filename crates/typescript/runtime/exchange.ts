@@ -76,7 +76,7 @@ export async function exchange<T>(
 }
 
 /** What went wrong, without the error itself: it may have the whole address. */
-export function reason(error: unknown): string {
+function reason(error: unknown): string {
 	if (!(error instanceof Error)) {
 		return String(error);
 	}

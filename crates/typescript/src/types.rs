@@ -184,10 +184,7 @@ impl<'a> Types<'a> {
     fn declare(&mut self, name: &str, extra: Extra, place: &mut Place) -> String {
         match extra {
             Extra::Object(object) => self.interface(name, name, &object, place),
-            Extra::Alias(shape) => {
-                let start = vec![text(format!("export type {name} ="))];
-                render(&[start, shape.after_equals(), vec![text(";")]].concat(), 0) + "\n"
-            }
+            Extra::Alias(shape) => shape.declare(name) + "\n",
         }
     }
 

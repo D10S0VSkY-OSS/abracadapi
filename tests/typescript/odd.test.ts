@@ -48,6 +48,12 @@ test("pages with a cursor go on after the last item", async () => {
 	expect(new URL(calls[1]?.url ?? "").search).toBe("?starting_after=b&tags=x");
 });
 
+test("a page whose items have no id is the last one", async () => {
+	const { fetch } = api(() => reply({ data: [{}], has_more: true }));
+	const notes = await new Odd({ baseUrl, fetch }).notes.list();
+	expect(notes.hasNext).toBe(false);
+});
+
 test("a patch keeps its type, and without values there is no body", async () => {
 	const { fetch, calls } = api(() => new Response("done"));
 	const client = new Odd({ baseUrl, fetch });

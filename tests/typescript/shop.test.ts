@@ -252,6 +252,24 @@ test("events arrive one by one", async () => {
 	expect(calls[0]?.headers.get("accept")).toBe("text/event-stream");
 });
 
+test("events that stop before their end", async () => {
+	const { client } = shop(() => {
+		const parts = [new TextEncoder().encode('data: {"word": "a"}\n\n')];
+		const pull = (controller: ReadableStreamDefaultController) => {
+			const part = parts.shift();
+			if (part) {
+				controller.enqueue(part);
+			} else {
+				controller.error(new Error("cut"));
+			}
+		};
+		return new Response(new ReadableStream({ pull }));
+	});
+	const events = await client.chat.ask({ text: "hi" });
+	expect((await events.next()).value).toEqual({ word: "a" });
+	await expect(events.next()).rejects.toThrow(ConnectionFailed);
+});
+
 test("more headers, of the client and of one call", async () => {
 	const { client, calls } = shop(() => reply(TOY), {
 		headers: { "x-a": "1", "x-b": "1" },

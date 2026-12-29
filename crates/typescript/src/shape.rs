@@ -1,6 +1,6 @@
 //! A type of the language and how it is written.
 
-use crate::layout::{Doc, is_short, text};
+use crate::layout::{Doc, fit, is_short, render, text};
 
 /// Every text, without losing the values that an editor suggests.
 pub const ANY_TEXT: &str = "(string & {})";
@@ -79,12 +79,18 @@ impl Shape {
         }
     }
 
-    /// What goes after `type Name =`, with its space.
-    pub fn after_equals(&self) -> Vec<Doc> {
-        if self.breaks_inside() {
-            return [vec![text(" ")], self.doc()].concat();
+    /// `export type Name = ...;`
+    pub fn declare(&self, name: &str) -> String {
+        let start = format!("export type {name} =");
+        let end = vec![text(";")];
+        if !self.breaks_inside() {
+            let value = Doc::Indent([vec![Doc::Line], self.doc()].concat());
+            return render(&[text(start), Doc::Group(vec![value]), text(";")], 0);
         }
-        vec![Doc::Group(vec![Doc::Indent([vec![Doc::Line], self.doc()].concat())])]
+        let line = render(&[vec![text(format!("{start} "))], self.doc(), end.clone()].concat(), 0);
+        // The value goes to the next line only when not even its start fits.
+        let is_good = line.lines().next().is_some_and(|line| fit(&[text(line)], 0));
+        if is_good { line } else { format!("{start}\n{}", render(&[self.doc(), end].concat(), 1)) }
     }
 
     fn breaks_inside(&self) -> bool {

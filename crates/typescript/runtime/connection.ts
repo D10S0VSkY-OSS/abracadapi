@@ -9,7 +9,6 @@ import {
 	type Fetch,
 	hide,
 	type Read,
-	reason,
 } from "./exchange.js";
 import type { Grant } from "./oauth.js";
 import { nextLink, Page } from "./pages.js";
@@ -105,7 +104,8 @@ export class Connection {
 		const { data, has_more: hasMore } = isObject(page) ? page : {};
 		const items = listOf<T>(data);
 		const last: unknown = items.at(-1);
-		if (!hasMore || !isObject(last)) {
+		// Without an id, the next page would be this one again.
+		if (!hasMore || !isObject(last) || last.id === undefined) {
 			return new Page(items);
 		}
 		const query = {
@@ -211,7 +211,7 @@ export class Connection {
 			signal?.throwIfAborted();
 			throw error instanceof ApiError
 				? error
-				: new ConnectionFailed(reason(error));
+				: new ConnectionFailed("the events stopped before their end");
 		}
 	}
 }

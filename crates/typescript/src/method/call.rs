@@ -10,6 +10,17 @@ use crate::{
 };
 
 impl Method<'_> {
+    /// The parts of `runtime/values.ts` that the call uses.
+    pub fn helpers(&self) -> Vec<&'static str> {
+        let has_path = !self.path.is_empty();
+        let has_style = self.params.iter().any(|one| style(&one.argument).is_some());
+        let has_special = self.params.iter().any(is_special);
+        [("segment", has_path), ("styled", has_style), ("record", has_special)]
+            .into_iter()
+            .filter_map(|(name, is_used)| is_used.then_some(name))
+            .collect()
+    }
+
     /// The body of the method.
     pub(super) fn call(&self) -> String {
         let send = match &self.reply {
@@ -96,9 +107,7 @@ fn values<'b>(name: &str, all: impl Iterator<Item = &'b Given>) -> String {
     if all.is_empty() {
         return String::new();
     }
-    // An object cannot have a field with these names without being taken for something else.
-    let is_special = |one: &&Given| matches!(one.argument.wire.as_str(), "then" | "__proto__");
-    if all.iter().any(is_special) {
+    if all.iter().any(|one| is_special(one)) {
         return record(name, &all);
     }
     let one = |one: &&Given| {
@@ -110,6 +119,11 @@ fn values<'b>(name: &str, all: impl Iterator<Item = &'b Given>) -> String {
         render(&[start, styled(one, style), text("),")], 4) + "\n"
     };
     format!("\t\t\t{name}: {{\n{}\t\t\t}},\n", all.iter().map(one).collect::<String>())
+}
+
+/// An object cannot have a field with these names without being taken for something else.
+fn is_special(one: &Given) -> bool {
+    matches!(one.argument.wire.as_str(), "then" | "__proto__")
 }
 
 /// The arguments of `styled`.
