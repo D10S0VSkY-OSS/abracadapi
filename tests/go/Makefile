@@ -14,7 +14,7 @@ ci:
 	$(BUILD) $(DATA)/bank.yaml --out $(OUT)/bank
 	$(BUILD) more.yaml --out $(OUT)/more
 	@# The linters look less at code that says it is generated, so here it does not say it.
-	sed -i '1,2d' $(addsuffix /*.go,$(SDKS))
+	perl -i -ne 'print if $$. > 2; close ARGV if eof' $(addsuffix /*.go,$(SDKS))
 	@test -z "$$(gofmt -l . $(SDKS) | tee /dev/stderr)"
 	for sdk in $(SDKS); do (cd $$sdk && go vet . && $(STATICCHECK) .) || exit 1; done
 	go vet .
