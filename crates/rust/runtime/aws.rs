@@ -59,6 +59,20 @@ pub fn sign(
     request
         .url_mut()
         .set_query(Some(&query).filter(|query| !query.is_empty()).map(|x| &**x));
+    let (names, text) = summary(request, service, &query, &payload);
+    let (scope, signature) = seal(key, &time, &region(request.url()), service, &text);
+    let value = format!(
+        "AWS4-HMAC-SHA256 Credential={id}/{scope}, SignedHeaders={names}, Signature={signature}"
+    );
+    let value = HeaderValue::from_str(&value);
+    let mut value = value.map_err(|_| "a credential of AWS has odd characters")?;
+    value.set_sensitive(true);
+    request.headers_mut().insert(AUTHORIZATION, value);
+    Ok(())
+}
+
+/// The request as text, after the names of the headers that it has.
+fn summary(request: &Request, service: &str, query: &str, payload: &str) -> (String, String) {
     let headers = headers(request);
     let names = headers.keys().cloned().collect::<Vec<_>>().join(";");
     let lines: String = headers
@@ -68,32 +82,23 @@ pub fn sign(
     // The path is written twice, except in S3.
     let kept = if service == "s3" { "/%" } else { "/" };
     let path = encode(request.url().path(), kept);
-    let text = format!(
-        "{}\n{path}\n{query}\n{lines}\n{names}\n{payload}",
-        request.method()
-    );
+    let method = request.method();
+    let text = format!("{method}\n{path}\n{query}\n{lines}\n{names}\n{payload}");
+    (names, text)
+}
 
+/// The signature of a text, after the day and the service that it is for.
+fn seal(key: &str, time: &str, region: &str, service: &str, text: &str) -> (String, String) {
     let day = time.split('T').next().unwrap_or_default();
-    let region = region(request.url());
     let scope = format!("{day}/{region}/{service}/aws4_request");
-    let text = format!(
-        "AWS4-HMAC-SHA256\n{time}\n{scope}\n{}",
-        hash(text.as_bytes())
-    );
+    let hash = hash(text.as_bytes());
+    let text = format!("AWS4-HMAC-SHA256\n{time}\n{scope}\n{hash}");
     let first = format!("AWS4{key}").into_bytes();
-    let steps = [day, &region, service, "aws4_request", &text];
-    let signature = steps
+    let steps = [day, region, service, "aws4_request", &text];
+    let code = steps
         .into_iter()
         .fold(first, |key, step| code(&key, step.as_bytes()));
-    let signature = hex(&signature);
-    let value = format!(
-        "AWS4-HMAC-SHA256 Credential={id}/{scope}, SignedHeaders={names}, Signature={signature}"
-    );
-    let value = HeaderValue::from_str(&value);
-    let mut value = value.map_err(|_| "a credential of AWS has odd characters")?;
-    value.set_sensitive(true);
-    request.headers_mut().insert(AUTHORIZATION, value);
-    Ok(())
+    (scope, hex(&code))
 }
 
 /// The credential that the tools of AWS use.

@@ -1,6 +1,7 @@
 package sdk
 
 import (
+	"cmp"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -38,15 +39,28 @@ func signAWS(sent *http.Request, body []byte, service, secret string, now time.T
 	if token != "" {
 		sent.Header.Set("X-Amz-Security-Token", token)
 	}
-	// The path is written twice, except in S3.
-	kept := "/"
 	if service == "s3" {
 		sent.Header.Set("X-Amz-Content-Sha256", payload)
-		kept = "/%"
 	}
-
 	// What is sent is what is signed.
 	sent.URL.RawQuery = awsQuery(sent.URL.Query())
+	names, text := awsSummary(sent, service, payload)
+	steps := []string{moment[:8], regionOf(sent.URL.Hostname()), service, "aws4_request"}
+	scope := strings.Join(steps, "/")
+	text = strings.Join([]string{"AWS4-HMAC-SHA256", moment, scope, awsHash([]byte(text))}, "\n")
+	code := []byte("AWS4" + key)
+	for _, step := range append(steps, text) {
+		sum := hmac.New(sha256.New, code)
+		sum.Write([]byte(step))
+		code = sum.Sum(nil)
+	}
+	sent.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+id+"/"+scope+
+		", SignedHeaders="+names+", Signature="+hex.EncodeToString(code))
+	return nil
+}
+
+// awsSummary is the request as text, after the names of the headers that it has.
+func awsSummary(sent *http.Request, service, payload string) (string, string) {
 	signed := map[string]string{"host": sent.URL.Host}
 	for name, values := range sent.Header {
 		name = strings.ToLower(name)
@@ -58,26 +72,15 @@ func signAWS(sent *http.Request, body []byte, service, secret string, now time.T
 	for _, name := range names {
 		lines += name + ":" + signed[name] + "\n"
 	}
-	list, path := strings.Join(names, ";"), sent.URL.EscapedPath()
-	if path == "" {
-		path = "/"
+	path, kept := cmp.Or(sent.URL.EscapedPath(), "/"), "/"
+	if service == "s3" {
+		// Everywhere else the path is written twice.
+		kept = "/%"
 	}
-	text := strings.Join([]string{
+	list := strings.Join(names, ";")
+	return list, strings.Join([]string{
 		sent.Method, awsEncode(path, kept), sent.URL.RawQuery, lines, list, payload,
 	}, "\n")
-
-	steps := []string{moment[:8], regionOf(sent.URL.Hostname()), service, "aws4_request"}
-	scope := strings.Join(steps, "/")
-	text = strings.Join([]string{"AWS4-HMAC-SHA256", moment, scope, awsHash([]byte(text))}, "\n")
-	code := []byte("AWS4" + key)
-	for _, step := range append(steps, text) {
-		sum := hmac.New(sha256.New, code)
-		sum.Write([]byte(step))
-		code = sum.Sum(nil)
-	}
-	sent.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+id+"/"+scope+
-		", SignedHeaders="+list+", Signature="+hex.EncodeToString(code))
-	return nil
 }
 
 // regionOf is the one in the address, or that of the person. The addresses of AWS without

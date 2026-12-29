@@ -1,5 +1,10 @@
 use abracadapi_spec::{BodyKind, Location, Operation};
 use anyhow::{Context, Result, bail};
+use reqwest::{
+    RequestBuilder,
+    header::CONTENT_TYPE,
+    multipart::{Form, Part as FormPart},
+};
 use serde_json::{Map, Value};
 
 use crate::{Arguments, BODY, encode};
@@ -26,6 +31,27 @@ pub enum Payload {
 pub enum Part {
     Text { name: String, value: String },
     File { name: String, file: String, bytes: Vec<u8> },
+}
+
+impl Payload {
+    pub(crate) fn fill(&self, builder: RequestBuilder) -> RequestBuilder {
+        match self {
+            Self::None => builder,
+            Self::Bytes { content_type, bytes } => {
+                builder.header(CONTENT_TYPE, content_type).body(bytes.clone())
+            }
+            Self::Parts(parts) => {
+                let add = |form: Form, part: &Part| match part {
+                    Part::Text { name, value } => form.text(name.clone(), value.clone()),
+                    Part::File { name, file, bytes } => {
+                        let part = FormPart::bytes(bytes.clone()).file_name(file.clone());
+                        form.part(name.clone(), part)
+                    }
+                };
+                builder.multipart(parts.iter().fold(Form::new(), add))
+            }
+        }
+    }
 }
 
 impl Request {

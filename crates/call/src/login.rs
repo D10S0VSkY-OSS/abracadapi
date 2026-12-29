@@ -7,7 +7,7 @@ use abracadapi_spec::Login;
 use anyhow::{Context, Result, bail};
 use aws_lc_rs::{digest, rand};
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
-use reqwest::{Client, Url};
+use reqwest::{Client, Url, redirect::Policy};
 use serde_json::Value;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -46,6 +46,8 @@ async fn ask(how: &Login, asking: &Asking, show: impl FnOnce(&Url)) -> Result<Se
     let base = Url::parse(&asking.base_url).context("the address of the API is not a full URL")?;
     let client = Client::builder()
         .user_agent(concat!("abracadapi/", env!("CARGO_PKG_VERSION")))
+        // A code or a secret never follows a redirect to another host.
+        .redirect(Policy::none())
         .timeout(Duration::from_secs(60))
         .build()?;
     let (mut page, token_url) = pages(how, &base, &client).await?;

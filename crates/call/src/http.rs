@@ -8,16 +8,15 @@ use abracadapi_spec::{Api, Auth, OAuth};
 use anyhow::{Context, Error, Result, bail};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use reqwest::{
-    Certificate, Client, RequestBuilder, Response, StatusCode, Url,
+    Certificate, Client, Response, StatusCode, Url,
     header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderName, HeaderValue},
-    multipart::{Form, Part as FormPart},
     redirect::{Attempt, Policy},
 };
 
 use crate::{
     aws,
     oauth::{Grant, Tokens},
-    request::{Part, Payload, Request},
+    request::Request,
     session::Session,
 };
 
@@ -202,7 +201,7 @@ impl Target {
         let builder = self.client.request(method, url).headers(headers);
         // The address may carry the credential, so it never reaches an error text.
         let mut built =
-            fill(builder, &request.payload)?.build().map_err(reqwest::Error::without_url)?;
+            request.payload.fill(builder).build().map_err(reqwest::Error::without_url)?;
         let mut all = self.credentials.iter();
         let keys = all.find_map(|(auth, secret)| match auth {
             Auth::Aws(service) => Some((service, secret)),
@@ -275,25 +274,6 @@ fn bearer(secret: &str) -> String {
 fn basic(secret: &str) -> String {
     let pair = if secret.contains(':') { secret.to_owned() } else { format!("{secret}:") };
     format!("Basic {}", BASE64_STANDARD.encode(pair))
-}
-
-fn fill(builder: RequestBuilder, payload: &Payload) -> Result<RequestBuilder> {
-    Ok(match payload {
-        Payload::None => builder,
-        Payload::Bytes { content_type, bytes } => {
-            builder.header(CONTENT_TYPE, content_type).body(bytes.clone())
-        }
-        Payload::Parts(parts) => {
-            let add = |form: Form, part: &Part| match part {
-                Part::Text { name, value } => form.text(name.clone(), value.clone()),
-                Part::File { name, file, bytes } => {
-                    let part = FormPart::bytes(bytes.clone()).file_name(file.clone());
-                    form.part(name.clone(), part)
-                }
-            };
-            builder.multipart(parts.iter().fold(Form::new(), add))
-        }
-    })
 }
 
 /// Follows a redirect only inside the same origin, so that no credential, in

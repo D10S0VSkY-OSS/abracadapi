@@ -38,36 +38,16 @@ export async function sign(
 	}
 
 	const target = new URL(url);
-	const query = [...url.searchParams]
-		// By name and then by value: `=` goes after `-`, and would change the order.
-		.map((pair) => pair.map((text) => encode(text)).join("\0"))
-		.sort()
-		.join("&")
-		.replaceAll("\0", "=");
 	// What is sent is what is signed.
-	target.search = query;
-	const signed = [["host", url.host], ...headers]
-		.filter(([name = ""]) => /^(host|content-type|x-amz-.*)$/.test(name))
-		.map(([name = "", value = ""]) => [name, value.trim().replace(/\s+/g, " ")])
-		.sort(([one = ""], [other = ""]) => (one < other ? -1 : 1));
-	const names = signed.map(([name]) => name).join(";");
-	const request = [
-		init.method,
-		// The path is written twice, except in S3.
-		encode(url.pathname, service === "s3" ? "/%" : "/"),
-		query,
-		...signed.map((pair) => pair.join(":")),
-		"",
-		names,
-		payload,
-	];
+	target.search = queryOf(url);
+	const { names, text } = summary(target, init.method, headers, service);
 
 	const steps = [time.slice(0, 8), region(url.hostname), service];
 	const scope = [...steps, "aws4_request"].join("/");
-	const digest = await hash(bytes(request.join("\n")));
-	const text = ["AWS4-HMAC-SHA256", time, scope, digest].join("\n");
+	const digest = await hash(bytes(`${text}\n${payload}`));
+	const last = ["AWS4-HMAC-SHA256", time, scope, digest].join("\n");
 	let code = bytes(`AWS4${key}`);
-	for (const step of [...steps, "aws4_request", text]) {
+	for (const step of [...steps, "aws4_request", last]) {
 		code = await mac(code, bytes(step));
 	}
 	headers.set(
@@ -75,6 +55,36 @@ export async function sign(
 		`AWS4-HMAC-SHA256 Credential=${id}/${scope}, SignedHeaders=${names}, Signature=${hex(code)}`,
 	);
 	return { url: target, init: { ...init, headers, body } };
+}
+
+/** The request as text, without its body, and the names of the headers that it has. */
+function summary(
+	url: URL,
+	method: string | undefined,
+	headers: Headers,
+	service: string,
+): { names: string; text: string } {
+	const signed = [["host", url.host], ...headers]
+		.filter(([name = ""]) => /^(host|content-type|x-amz-.*)$/.test(name))
+		.map(([name = "", value = ""]) => [name, value.trim().replace(/\s+/g, " ")])
+		.sort(([one = ""], [other = ""]) => (one < other ? -1 : 1));
+	const names = signed.map(([name]) => name).join(";");
+	const lines = signed.map((pair) => pair.join(":"));
+	// The path is written twice, except in S3.
+	const path = encode(url.pathname, service === "s3" ? "/%" : "/");
+	const all = [method, path, url.search.slice(1), ...lines, "", names];
+	return { names, text: all.join("\n") };
+}
+
+function queryOf(url: URL): string {
+	return (
+		[...url.searchParams]
+			// By name and then by value: `=` goes after `-`, and would change the order.
+			.map((pair) => pair.map((text) => encode(text)).join("\0"))
+			.sort()
+			.join("&")
+			.replaceAll("\0", "=")
+	);
 }
 
 /** The credential that the tools of AWS use. */

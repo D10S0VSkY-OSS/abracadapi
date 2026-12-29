@@ -45,17 +45,7 @@ def sign(
     if query:
         # What is sent is what is signed.
         request.url = request.url.copy_with(query=query.encode())
-    signed = {
-        name: " ".join(value.split())
-        for name, value in sorted(request.headers.items())
-        if name in ("content-type", "host") or name.startswith("x-amz-")
-    }
-    names = ";".join(signed)
-    path = request.url.raw_path.partition(b"?")[0].decode()
-    # The path is written twice, except in S3.
-    path = quote(path, "/%~" if service == "s3" else "/~")
-    lines = "".join(f"{name}:{value}\n" for name, value in signed.items())
-    text = f"{request.method}\n{path}\n{query}\n{lines}\n{names}\n{payload}"
+    names, text = _summary(request, service, query, payload)
 
     steps = [time[:8], _region(request.url.host, os.environ), service, "aws4_request"]
     scope = "/".join(steps)
@@ -69,6 +59,23 @@ def sign(
         f"AWS4-HMAC-SHA256 Credential={key_id}/{scope}, SignedHeaders={names}, "
         f"Signature={code.hex()}"
     )
+
+
+def _summary(
+    request: httpx.Request, service: str, query: str, payload: str
+) -> tuple[str, str]:
+    """The request as text, after the names of the headers that it has."""
+    signed = {
+        name: " ".join(value.split())
+        for name, value in sorted(request.headers.items())
+        if name in ("content-type", "host") or name.startswith("x-amz-")
+    }
+    names = ";".join(signed)
+    path = request.url.raw_path.partition(b"?")[0].decode()
+    # The path is written twice, except in S3.
+    path = quote(path, "/%~" if service == "s3" else "/~")
+    lines = "".join(f"{name}:{value}\n" for name, value in signed.items())
+    return names, f"{request.method}\n{path}\n{query}\n{lines}\n{names}\n{payload}"
 
 
 def _from_env(env: Mapping[str, str]) -> str | None:
