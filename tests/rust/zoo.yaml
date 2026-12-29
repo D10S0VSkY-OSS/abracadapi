@@ -74,6 +74,23 @@ paths:
       tags: [animals]
       requestBody: { content: { application/merge-patch+json: { schema: { $ref: "#/components/schemas/Plain" } } } }
       responses: { "200": { description: ok, content: { application/octet-stream: {} } } }
+  /places/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      operationId: places/get
+      tags: [places]
+      description: "> A quote.\n\nAnd more."
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { point: { type: object, properties: { x: { type: integer } } } } } } } } }
+    put:
+      operationId: places/move
+      tags: [places]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [point, how], properties: { point: { type: object, properties: { x: { type: integer, description: Another text. } } }, how: { type: string } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string }, point: { type: object, properties: { x: { type: integer } } } } } } } } }
+    post:
+      operationId: places/copy
+      tags: [places]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [point], properties: { point: { type: object, properties: { x: { type: integer } } } } } } } }
+      responses: { "204": { description: ok } }
   /files/{a}/{b}/{c}/{d}/{e}/{f}:
     parameters:
       - { name: a, in: path, required: true, schema: { type: string } }

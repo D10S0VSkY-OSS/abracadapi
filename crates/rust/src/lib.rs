@@ -59,8 +59,10 @@ pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
 }
 
 fn modules(resources: &[resource::Resource]) -> String {
-    let mut names: Vec<&str> = resources.iter().map(|one| one.name.as_str()).collect();
-    names.sort_by_key(|name| layout::order(name));
-    let lines: String = names.iter().map(|name| format!("pub mod {name};\n")).collect();
-    format!("//! The operations, by group.\n\n{lines}")
+    let mut all: Vec<_> = resources.iter().map(|one| (&one.name, &one.class)).collect();
+    all.sort_by_key(|(name, _)| layout::order(name));
+    let files: String = all.iter().map(|(name, _)| format!("mod {name};\n")).collect();
+    let uses: String =
+        all.iter().map(|(name, class)| format!("pub use {name}::{class};\n")).collect();
+    format!("//! The operations, by group.\n\n{files}\n{uses}")
 }

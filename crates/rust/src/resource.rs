@@ -3,7 +3,7 @@
 use api2sdk_plan::Named;
 
 use crate::{
-    method::{Method, Owner},
+    method::Method,
     names,
     types::{Types, imports},
 };
@@ -24,8 +24,7 @@ pub fn write<'a>(
     types: &mut Types<'a>,
 ) -> (Resource, String) {
     let mut scope = names::of_group();
-    let owner = Owner { class: &class, module: &name };
-    let new = |named: Named<'a>| Method::new(scope.unique(&named.name), named, &owner, types);
+    let new = |named: Named<'a>| Method::new(scope.unique(&named.name), named, &class, types);
     let methods: Vec<Method> = operations.into_iter().map(new).collect();
     let mut uses = std::mem::take(&mut types.outside);
     uses.insert("Http");

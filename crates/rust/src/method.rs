@@ -10,17 +10,9 @@ use crate::{
     docs::{code, docs},
     layout, names,
     text::{fixed_path, string},
-    types::{Side, Spot, Types},
+    types::{Hint, Side, Spot, Types},
 };
 use inputs::Inputs;
-
-/// The group of an operation.
-pub struct Owner<'a> {
-    /// The type of the group.
-    pub class: &'a str,
-    /// Its file.
-    pub module: &'a str,
-}
 
 pub struct Method<'a> {
     pub name: String,
@@ -31,15 +23,15 @@ pub struct Method<'a> {
 }
 
 impl<'a> Method<'a> {
-    pub fn new(name: String, named: Named<'a>, owner: &Owner, types: &mut Types) -> Self {
+    pub fn new(name: String, named: Named<'a>, group: &str, types: &mut Types) -> Self {
         let plan = Plan::new(types.doc(), named);
         let operation = plan.operation;
-        let class = format!("{}{}", owner.class, names::class(&name));
+        let class = format!("{group}{}", names::class(&name));
         for name in ["Call", "Method", "Result"] {
             types.mention(None, name);
         }
         let (returns, send) = write_reply(&plan.reply, &format!("{class}Reply"), types);
-        let inputs = Inputs::new(&plan, &name, &class, owner, types);
+        let inputs = Inputs::new(&plan, &class, &format!("{group}::{name}"), types);
         let values = write_values(&inputs, types) + &body::write(&inputs, &plan, types);
         let head = layout::signature(
             4,
@@ -82,7 +74,8 @@ fn write_path(
         types.mention(None, "segment");
         has_values = true;
         let name = &input.name;
-        out.push_str(&format!("        let {name} = segment(&{})?;\n", input.value));
+        let value = format!("&{}", input.value);
+        out.push_str(&layout::assign(8, &format!("let {name}"), "segment", &value, "?;"));
         path = path.replace(&fixed_path(&format!("{{{}}}", input.wire)), &format!("{{{name}}}"));
     }
     let text = format!("\"{path}\"");
@@ -93,7 +86,8 @@ fn write_path(
     if line.lines().count() == 1 || !has_values {
         return out + &line;
     }
-    out + &layout::text(8, "path", &text) + &format!("        {call}({method}, path);\n")
+    out + &layout::assign(8, "let path", "format!", &text, ";")
+        + &format!("        {call}({method}, path);\n")
 }
 
 fn write_values(inputs: &Inputs, types: &mut Types) -> String {
@@ -124,16 +118,16 @@ fn write_values(inputs: &Inputs, types: &mut Types) -> String {
 /// What the function returns, and what sends the call.
 fn write_reply(reply: &Reply, hint: &str, types: &mut Types) -> (String, String) {
     let spot = Spot { file: None, side: Side::Models, owner: None, by_value: true };
-    let mut write = |ty, hint: &str| types.write(ty, hint, spot).whole();
+    let mut write = |ty| types.write(ty, Hint { parent: hint, field: "" }, spot).whole();
     let (returns, send) = match reply {
         Reply::Nothing => ("()".to_owned(), "nothing(call)".to_owned()),
         Reply::Text => ("String".to_owned(), "text(call)".to_owned()),
         Reply::Bytes => ("Vec<u8>".to_owned(), "bytes(call)".to_owned()),
-        Reply::Json(ty) => (write(ty, hint), "json(call)".to_owned()),
-        Reply::Events(ty) => (format!("Events<{}>", write(ty, hint)), "events(call)".to_owned()),
-        Reply::Linked(ty) => (format!("Page<{}>", write(ty, hint)), "page(call)".to_owned()),
+        Reply::Json(ty) => (write(ty), "json(call)".to_owned()),
+        Reply::Events(ty) => (format!("Events<{}>", write(ty)), "events(call)".to_owned()),
+        Reply::Linked(ty) => (format!("Page<{}>", write(ty)), "page(call)".to_owned()),
         Reply::Cursor { item, parameter, .. } => {
-            let item = write(item, &format!("{hint}Item"));
+            let item = write(item);
             (format!("Page<{item}>"), format!("cursor(call, {})", string(parameter)))
         }
     };

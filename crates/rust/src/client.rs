@@ -93,22 +93,19 @@ impl<'a> Client<'a> {
             }
         };
         let mut out = format!("{note}    pub fn builder({argument}) -> {class}Builder {{\n");
-        out.push_str(&layout::call(8, "let mut settings = Settings::new", &[base], ";"));
+        out.push_str(&layout::assign(8, "let mut settings", "Settings::new", &base, ";"));
         for (name, variable, auth) in &self.credentials {
             let arguments = [string(name), place(auth), string(variable)];
             out.push_str(&layout::call(8, "settings.add", &arguments, ";"));
         }
         if let Some(oauth) = &self.api.oauth {
-            let url = [string(&oauth.token_url)];
-            out.push_str(&layout::call(8, "settings.token_url = String::from", &url, ";"));
+            let mut set = |option: &str, function: &str, value: &str| {
+                let target = format!("settings.{option}");
+                out.push_str(&layout::assign(8, &target, function, &string(value), ";"));
+            };
+            set("token_url", "String::from", &oauth.token_url);
             for option in ["client_id", "client_secret"] {
-                let variable = [string(&variable(&self.package, option))];
-                out.push_str(&layout::call(
-                    8,
-                    &format!("settings.{option} = from_env"),
-                    &variable,
-                    ";",
-                ));
+                set(option, "from_env", &variable(&self.package, option));
             }
         }
         out + &format!("        {class}Builder {{ settings }}\n    }}\n")
@@ -145,23 +142,24 @@ impl<'a> Client<'a> {
         ];
         format!(
             "{}\n#![forbid(unsafe_code)]\n\nmod client;\npub mod http;\npub mod models;\npub mod params;\n\
-             pub mod resources;\n\npub use client::{{{class}, {class}Builder}};\n\
+             pub mod resources;\n\n{}\
              pub use http::{{ApiError, Error, Events, File, Form, Page, Result}};\npub use reqwest;\n",
-            comment(&about, "//!")
+            comment(&about, "//!"),
+            layout::export("client", class, &format!("{class}Builder"))
         )
     }
 }
 
 fn write_group(resource: &Resource) -> String {
     let Resource { name, class, .. } = resource;
-    let ty = format!("resources::{name}::{class}");
     let head = layout::signature(
         4,
         &format!("pub fn {name}"),
         &["&self".to_owned()],
-        &format!(" -> {ty}<'_> {{"),
+        &format!(" -> resources::{class}<'_> {{"),
     );
-    format!("\n{head}        {ty} {{ http: &self.http }}\n    }}\n")
+    let body = layout::literal(8, &format!("resources::{class}"), &["http: &self.http".to_owned()]);
+    format!("\n{head}{body}    }}\n")
 }
 
 fn option(about: &str, name: &str, ty: &str, code: &str) -> String {

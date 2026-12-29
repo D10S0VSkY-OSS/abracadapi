@@ -38,7 +38,7 @@ fn wrap(words: &[String], width: usize) -> Vec<String> {
 /// At the start of a line some marks would make a list, a title or a table.
 fn start(word: &str) -> String {
     let number = word.trim_start_matches(|c: char| c.is_ascii_digit());
-    if word.starts_with(['-', '+', '*', '#', '=', '|', '~', ':']) {
+    if word.starts_with(['-', '+', '*', '#', '=', '|', '~', ':', '>']) {
         return format!("\\{word}");
     }
     match word.len() - number.len() {
@@ -140,6 +140,7 @@ mod tests {
     fn marks_do_not_become_markdown() {
         assert_eq!(one("a [b] <c>\\"), "/// a \\[b\\] \\<c>\\\\\n");
         assert_eq!(one("- a"), "/// \\- a\n");
+        assert_eq!(one("> a"), "/// \\> a\n");
         assert_eq!(one("1. a"), "/// 1\\. a\n");
         assert_eq!(one("one ` alone"), "/// one ' alone\n");
         assert_eq!(one("see `a [b]` *now*"), "/// see `a [b]` *now*\n");

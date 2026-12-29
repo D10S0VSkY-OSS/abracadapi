@@ -3,19 +3,23 @@
 
 mod choice;
 mod fields;
+mod file;
 mod graph;
+mod shared;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
 use api2sdk_spec::{Document, Type, summary};
 
 pub use fields::{Field, Uploads};
+pub use file::imports;
 use graph::{Graph, Kind};
+pub use shared::Hint;
 
 use crate::{
     docs::docs,
     layout,
-    names::{Classes, UNLISTED, class},
+    names::{Classes, class},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +59,8 @@ pub struct Types<'a> {
     graph: Graph<'a>,
     models: Module,
     params: Module,
+    /// The types without a name in the document that are already there.
+    shared: HashMap<String, String>,
     /// What the file of a group has to import for the types that it mentions.
     pub outside: BTreeSet<&'static str>,
 }
@@ -87,7 +93,13 @@ impl<'a> Types<'a> {
             uses: BTreeSet::new(),
         };
         let (models, params) = (new(), new());
-        Self { graph: Graph::new(doc), models, params, outside: BTreeSet::new() }
+        Self {
+            graph: Graph::new(doc),
+            models,
+            params,
+            shared: HashMap::new(),
+            outside: BTreeSet::new(),
+        }
     }
 
     pub fn doc(&self) -> &'a Document {
@@ -120,12 +132,12 @@ impl<'a> Types<'a> {
     }
 
     /// The type as written in a file; `hint` names those without a name.
-    pub fn write(&mut self, ty: &Type, hint: &str, spot: Spot) -> Written {
+    pub fn write(&mut self, ty: &Type, hint: Hint, spot: Spot) -> Written {
         let shape = self.graph.shape(ty);
         Written { text: self.write_kind(shape.kind, hint, spot), nullable: shape.nullable }
     }
 
-    fn write_kind(&mut self, kind: Kind, hint: &str, spot: Spot) -> String {
+    fn write_kind(&mut self, kind: Kind, hint: Hint, spot: Spot) -> String {
         let inside = Spot { by_value: false, ..spot };
         match kind {
             Kind::Any => {
@@ -137,16 +149,26 @@ impl<'a> Types<'a> {
             Kind::Float => "f64".to_owned(),
             Kind::Text => "String".to_owned(),
             Kind::List(item) => {
-                format!("Vec<{}>", self.write(&item, &format!("{hint}Item"), inside).whole())
+                format!(
+                    "Vec<{}>",
+                    self.write(&item, hint.inside(&format!("{}Item", hint.field)), inside).whole()
+                )
             }
             Kind::Map(item) => {
                 self.mention(spot.file, "BTreeMap");
-                let item = self.write(&item, &format!("{hint}Value"), inside).whole();
+                let item =
+                    self.write(&item, hint.inside(&format!("{}Value", hint.field)), inside).whole();
                 format!("BTreeMap<String, {item}>")
             }
             Kind::Named(name) => self.write_named(&name, spot),
             kind => {
-                let class = self.name(spot.side, hint);
+                let key = self.sharing_key(&kind, hint, spot);
+                let shared = key.as_ref().and_then(|key| self.shared.get(key)).cloned();
+                if let Some(class) = shared {
+                    return self.prefixed(class, spot.side, spot.file);
+                }
+                let class = self.name(spot.side, &format!("{}{}", hint.parent, hint.field));
+                self.shared.extend(key.map(|key| (key, class.clone())));
                 let owner = spot.owner.map(str::to_owned);
                 let new = Pending { class: class.clone(), kind, about: String::new(), owner };
                 self.module(spot.side).pending.push_back(new);
@@ -200,8 +222,8 @@ impl<'a> Types<'a> {
             }
         }
         [
-            ("models.rs", file("What the API returns.", &self.models)),
-            ("params.rs", file("What the API takes.", &self.params)),
+            ("models.rs", file::write("What the API returns.", &self.models)),
+            ("params.rs", file::write("What the API takes.", &self.params)),
         ]
     }
 
@@ -214,7 +236,7 @@ impl<'a> Types<'a> {
             Kind::Words(words) => {
                 self.mention(Some(side), "Deserialize");
                 self.mention(Some(side), "Serialize");
-                write_words(class, &words)
+                fields::write_words(class, &words)
             }
             Kind::Struct(object) => {
                 let fields = self.fields(class, &object, spot);
@@ -228,55 +250,10 @@ impl<'a> Types<'a> {
             }
             Kind::Choice(options) => self.write_choice(class, options, spot),
             other => {
-                let target = self.write_kind(other, class, spot);
-                format!("pub type {class} = {target};\n")
+                let target = self.write_kind(other, Hint { parent: class, field: "" }, spot);
+                layout::alias(class, &target)
             }
         };
         self.add(side, &text);
     }
-}
-
-fn file(about: &str, module: &Module) -> String {
-    let uses = imports(&module.uses);
-    let gap = if uses.is_empty() { "" } else { "\n" };
-    format!("//! {about}\n{gap}{uses}{}", module.text)
-}
-
-/// The `use` lines for these names.
-pub fn imports(uses: &BTreeSet<&'static str>) -> String {
-    let pick = |module: &str, names: &[&'static str]| {
-        let used: Vec<_> = names.iter().copied().filter(|name| uses.contains(name)).collect();
-        layout::import(module, &used)
-    };
-    let own = ["Events", "File", "Page", "Result", "http::agrees", "models", "params"];
-    let groups = [
-        pick("std::collections", &["BTreeMap"]),
-        pick("serde", &["Deserialize", "Deserializer", "Serialize"])
-            + &pick("serde_json", &["Map", "Value"]),
-        pick("crate", &own),
-        pick("crate::http", &["Call", "Form", "Http", "Method", "Style", "segment"]),
-    ];
-    let [standard, others, own, http] = groups;
-    // One alone that is a type goes before the modules.
-    let is_first = own.lines().all(|line| !line.contains('{') && !line.contains("::m"));
-    let own = if is_first { own + &http } else { http + &own };
-    let groups = [standard, others, own];
-    groups.into_iter().filter(|group| !group.is_empty()).collect::<Vec<_>>().join("\n")
-}
-
-/// An `enum` with the words that the document lists, and any other.
-fn write_words(class_name: &str, words: &[String]) -> String {
-    let mut variants = Classes::of_variants();
-    let variant = |word: &String| {
-        let name = if word.is_empty() { "Empty".to_owned() } else { class(word) };
-        let name = variants.unique(&name);
-        let rename = if name == *word { String::new() } else { fields::rename(4, word) };
-        format!("{rename}    {name},\n")
-    };
-    let variants: String = words.iter().map(variant).collect();
-    format!(
-        "#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]\n\
-         pub enum {class_name} {{\n{variants}    /// A value that the document does not list.\n    \
-         #[serde(untagged)]\n    {UNLISTED}(String),\n}}\n"
-    )
 }

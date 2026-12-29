@@ -3,10 +3,9 @@
 use api2sdk_plan::{Argument, Method as Plan, Place};
 use api2sdk_spec::{BodyKind, Location};
 
-use super::Owner;
 use crate::{
     names,
-    types::{Field, Side, Spot, Types, Uploads, Written},
+    types::{Field, Hint, Side, Spot, Types, Uploads, Written},
 };
 
 /// The most arguments of a function, with `self` and the struct.
@@ -55,8 +54,9 @@ impl Input {
 }
 
 impl Inputs {
-    /// Writes the struct too. `class` is its name, if it is free.
-    pub fn new(plan: &Plan, name: &str, class: &str, owner: &Owner, types: &mut Types) -> Self {
+    /// Writes the struct too. `class` is its name, if it is free, and `of`
+    /// the function, for its description.
+    pub fn new(plan: &Plan, class: &str, of: &str, types: &mut Types) -> Self {
         // One that the path does not mention goes nowhere.
         let is_used = |one: &&Argument| {
             !one.is_in_path() || plan.operation.path.contains(&format!("{{{}}}", one.wire))
@@ -84,31 +84,12 @@ impl Inputs {
             return Self { own, fields: Vec::new(), signature, is_optional: true };
         }
         let class = types.name(Side::Params, class);
-        let mut scope = names::of_struct();
-        let (mut fields, mut written) = (Vec::new(), Vec::new());
-        for argument in others {
-            let (ty, uploads) = write_type(argument, plan, &class, Some(Side::Params), types);
-            let name = scope.unique(&argument.name);
-            written.push(Field {
-                name: name.clone(),
-                wire: argument.wire.clone(),
-                ty: ty.text.clone(),
-                nullable: ty.nullable,
-                required: argument.required,
-                about: types.about(&argument.about, &argument.ty),
-                constant: types.constant(&argument.ty),
-                is_inside: argument.place == Place::Body && uploads == Uploads::None,
-            });
-            let value = format!("params.{name}");
-            fields.push(Input::new(argument, &name, value, uploads));
-        }
-        let of = format!("{}::{name}", owner.class);
-        let link = format!("crate::resources::{}::{of}", owner.module);
-        types.add(Side::Params, &format!("\n/// What [`{of}`]({link}) takes.\n"));
-        types.add_struct(&class, &written, plan.body_is_open);
-        types.mention(None, "params");
         signature.push(format!("params: params::{class}"));
-        let is_optional = written.iter().all(|field| !field.required);
+        types.mention(None, "params");
+        let link = format!("crate::resources::{of}");
+        types.add(Side::Params, &format!("\n/// What [`{of}`]({link}) takes.\n"));
+        let is_optional = others.iter().all(|one| !one.required);
+        let fields = write_struct(&others, plan, &class, types);
         Self { own, fields, signature, is_optional }
     }
 
@@ -121,6 +102,29 @@ impl Inputs {
         let is_free = self.own.is_empty() && self.is_optional;
         is_free.then_some(if self.fields.is_empty() { "" } else { "Default::default()" })
     }
+}
+
+/// Adds the struct with these arguments, which are read from `params`.
+fn write_struct(all: &[&Argument], plan: &Plan, class: &str, types: &mut Types) -> Vec<Input> {
+    let mut scope = names::of_struct();
+    let (mut inputs, mut fields) = (Vec::new(), Vec::new());
+    for argument in all {
+        let (ty, uploads) = write_type(argument, plan, class, Some(Side::Params), types);
+        let name = scope.unique(&argument.name);
+        inputs.push(Input::new(argument, &name, format!("params.{name}"), uploads));
+        fields.push(Field {
+            name,
+            wire: argument.wire.clone(),
+            ty: ty.text,
+            nullable: ty.nullable,
+            required: argument.required,
+            about: types.about(&argument.about, &argument.ty),
+            constant: types.constant(&argument.ty),
+            is_inside: argument.place == Place::Body && uploads == Uploads::None,
+        });
+    }
+    types.add_struct(class, &fields, plan.body_is_open);
+    inputs
 }
 
 /// A text can be lent, and a body made from whatever has bytes.
@@ -151,9 +155,9 @@ fn write_type(
         (_, _, Uploads::One) => "File",
         (_, _, Uploads::Many) => "Vec<File>",
         _ => {
-            let hint = format!("{class}{}", names::class(&argument.name));
+            let hint = Hint { parent: class, field: &names::class(&argument.name) };
             let spot = Spot { file, side: Side::Params, owner: None, by_value: true };
-            let mut written = types.write(&argument.ty, &hint, spot);
+            let mut written = types.write(&argument.ty, hint, spot);
             // Only a body has a way to say `null`.
             written.nullable &= argument.place == Place::Body;
             return (written, uploads);

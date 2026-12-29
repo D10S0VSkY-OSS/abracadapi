@@ -5,7 +5,9 @@ use serde_json::json;
 use zoo::{
     File, Zoo,
     models::{self, Animal, Sort},
-    params::{self, AnimalsNew, AnimalsNewRequired, AnimalsPatch, ResourcesClone},
+    params::{
+        self, AnimalsNew, AnimalsNewRequired, AnimalsPatch, PlacesCopy, PlacesMove, ResourcesClone,
+    },
 };
 
 async fn serve(body: impl ToString) -> (Server, Zoo) {
@@ -128,4 +130,19 @@ async fn files_headers_cookies_and_a_long_path() {
     let text = seen[0].text();
     assert_eq!(text.matches("name=\"many\"; filename=").count(), 2);
     assert!(text.contains("name=\"either\"; filename=\"3\"") && text.contains("name=\"tags[]\""));
+}
+
+#[tokio::test]
+async fn an_object_that_two_operations_take_is_one_type() {
+    let (server, client) = serve(json!({ "point": { "x": 1 } })).await;
+    let place = client.places().get("a").await.unwrap();
+    let moved = PlacesMove::new(Default::default(), "slowly");
+    client
+        .places()
+        .copy("b", PlacesCopy::new(moved.point.clone()))
+        .await
+        .unwrap();
+    let mut point = client.places().move_("a", moved).await.unwrap().point;
+    assert_eq!(point.take(), place.point);
+    assert_eq!(server.seen()[1].json(), json!({ "point": {} }));
 }

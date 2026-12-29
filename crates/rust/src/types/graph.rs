@@ -194,6 +194,12 @@ impl<'a> Graph<'a> {
         is_cycle
     }
 
+    /// Whether a type holds some definition without a list in between.
+    pub fn has_definitions(&mut self, kind: &Kind) -> bool {
+        let Kind::Struct(object) = kind else { return false };
+        object.fields.iter().any(|field| !self.by_value(&field.ty).is_empty())
+    }
+
     /// The definitions with fields that a field holds without a list in between.
     fn by_value(&mut self, ty: &Type) -> Vec<String> {
         match self.shape(ty).kind {

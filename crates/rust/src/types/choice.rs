@@ -2,7 +2,7 @@
 
 use api2sdk_spec::Object;
 
-use super::{Kind, Side, Spot, Types};
+use super::{Hint, Kind, Side, Spot, Types};
 use crate::{
     layout,
     names::{Classes, UNLISTED, class},
@@ -28,7 +28,7 @@ impl Types<'_> {
             // A definition with fields goes in a box: options of very different sizes
             // waste memory, and some contain themselves.
             let inside = Spot { by_value: false, ..spot };
-            let ty = self.write_kind(option, &format!("{name}{label}"), inside);
+            let ty = self.write_kind(option, Hint { parent: name, field: &label }, inside);
             let ty = if is_struct { format!("Box<{ty}>") } else { ty };
             variants.push(Variant { name: label, ty, words });
         }
@@ -135,37 +135,31 @@ fn read_by_marks(name: &str, variants: &[Variant]) -> String {
     )
 }
 
+/// `if agrees(&value, "type", &["cat"]) && let Ok(one) = ... { return ... }`
 fn try_variant(variant: &Variant) -> String {
-    let calls: Vec<Vec<String>> = variant
-        .words
-        .iter()
-        .map(|(field, words)| {
-            let words = words.iter().map(|word| string(word)).collect::<Vec<_>>().join(", ");
-            vec!["&value".to_owned(), string(field), format!("&[{words}]")]
-        })
-        .collect();
     let mut out = String::new();
     let mut conditions = Vec::new();
-    for (at, arguments) in calls.iter().enumerate() {
-        let line = layout::call(0, "agrees", arguments, "");
+    for (at, (field, words)) in variant.words.iter().enumerate() {
+        let words: Vec<String> = words.iter().map(|word| string(word)).collect();
+        let arguments = ["&value".to_owned(), string(field), layout::slice(12, &words)];
+        let line = layout::call(0, "agrees", &arguments, "");
         if line.lines().count() == 1 {
             conditions.push(line.trim_end().to_owned());
             continue;
         }
         // Many words do not fit in a condition.
         let name = format!("mark_{}", at + 1);
-        out.push_str(&layout::call(8, &format!("let {name} = agrees"), arguments, ";"));
+        out.push_str(&layout::call(8, &format!("let {name} = agrees"), &arguments, ";"));
         conditions.push(name);
     }
     conditions.push("let Ok(one) = Deserialize::deserialize(&value)".to_owned());
-    let end = match conditions.as_slice() {
-        [_] => " ",
-        // Only a name may share its line with a `let`.
-        [first, _] if first.starts_with("mark_") => " ",
-        _ => "\n        ",
+    // Only a name may share its line with a `let`.
+    let is_short = match conditions.as_slice() {
+        [first, _] => first.starts_with("mark_"),
+        conditions => conditions.len() == 1,
     };
-    let glue = if end == " " { " && " } else { "\n            && " };
-    let conditions = conditions.join(glue);
-    let result = layout::nested(12, "return Ok", &format!("Self::{}", variant.name), "one", ";");
-    out + &format!("        if {conditions}{end}{{\n{result}        }}\n")
+    let (glue, end) = if is_short { (" && ", " ") } else { ("\n            && ", "\n        ") };
+    let result = format!("Self::{}", variant.name);
+    let result = layout::nested(12, "return Ok", &result, "one", ";");
+    out + &format!("        if {}{end}{{\n{result}        }}\n", conditions.join(glue))
 }

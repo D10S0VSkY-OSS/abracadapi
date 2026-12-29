@@ -102,7 +102,7 @@ pub fn class(text: &str) -> String {
 /// The type of the client, which others go next to.
 pub fn client(package: &str) -> String {
     let own = ["ApiError", "BoxError", "Duration", "Events", "Http", "Page", "Place", "Settings"];
-    let name = class(package);
+    let name: String = class(package).chars().take(LONGEST).collect();
     let is_taken = own.contains(&name.as_str()) || TYPES.contains(&name.as_str());
     if is_taken { format!("{name}Api") } else { name }
 }

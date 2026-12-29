@@ -3,11 +3,11 @@
 use api2sdk_plan::snake;
 use api2sdk_spec::{Object, Type, summary};
 
-use super::{Side, Spot, Types};
+use super::{Hint, Side, Spot, Types};
 use crate::{
     docs::{code, docs},
     layout,
-    names::{self, class},
+    names::{self, UNLISTED, class},
     text::string,
 };
 
@@ -73,7 +73,7 @@ impl Field {
 
 /// `#[serde(rename = "...")]`
 pub fn rename(indent: usize, wire: &str) -> String {
-    format!("{}#[serde(rename = {})]\n", " ".repeat(indent), string(wire))
+    layout::attribute(indent, "serde", &format!("rename = {}", string(wire)))
 }
 
 impl Types<'_> {
@@ -81,8 +81,8 @@ impl Types<'_> {
         let mut scope = names::of_struct();
         let mut fields = Vec::new();
         for field in &object.fields {
-            let hint = format!("{class_name}{}", class(&field.name));
-            let written = self.write(&field.ty, &hint, spot);
+            let hint = Hint { parent: class_name, field: &class(&field.name) };
+            let written = self.write(&field.ty, hint, spot);
             fields.push(Field {
                 name: scope.unique(&snake(&field.name)),
                 wire: field.name.clone(),
@@ -231,7 +231,7 @@ impl Field {
 fn write_new(class: &str, fields: &[Field], required: &str) -> String {
     let asked: Vec<&Field> = fields.iter().filter(|field| field.is_asked()).collect();
     let values: Vec<String> = fields.iter().map(|field| field.initial(required)).collect();
-    let body = layout::literal(8, &values);
+    let body = layout::literal(8, "Self", &values);
     if asked.is_empty() {
         return format!(
             "impl Default for {class} {{\n    fn default() -> Self {{\n{body}    }}\n}}\n"
@@ -252,4 +252,21 @@ fn write_new(class: &str, fields: &[Field], required: &str) -> String {
     let about =
         if values.len() > asked.len() { "    /// With the required fields only.\n" } else { "" };
     out + &format!("impl {class} {{\n{about}{head}{body}    }}\n}}\n")
+}
+
+/// An `enum` with the words that the document lists, and any other.
+pub fn write_words(class_name: &str, words: &[String]) -> String {
+    let mut variants = names::Classes::of_variants();
+    let variant = |word: &String| {
+        let name = if word.is_empty() { "Empty".to_owned() } else { class(word) };
+        let name = variants.unique(&name);
+        let rename = if name == *word { String::new() } else { rename(4, word) };
+        format!("{rename}    {name},\n")
+    };
+    let variants: String = words.iter().map(variant).collect();
+    format!(
+        "#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]\n\
+         pub enum {class_name} {{\n{variants}    /// A value that the document does not list.\n    \
+         #[serde(untagged)]\n    {UNLISTED}(String),\n}}\n"
+    )
 }
