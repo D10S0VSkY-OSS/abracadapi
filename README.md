@@ -1,4 +1,7 @@
+<!-- mcp-name: io.github.D10S0VSkY-OSS/abracadapi -->
 # abracadapi
+
+![A terminal: the SDK of Stripe in Python takes 0.18 seconds, a command line program 0.12, and diff says what breaks](https://raw.githubusercontent.com/D10S0VSkY-OSS/abracadapi/main/docs/demo.gif)
 
 Give it an OpenAPI file. It gives you an SDK for Python, TypeScript, Go or Rust, a command line program,
 an MCP server or an agent skill, in less than a second.
@@ -20,14 +23,13 @@ Next version: **2.0.0**. The document says `1.0`.
 
 ## Install
 
-Version 0.1.0 is not on PyPI yet. Until then it is compiled on your machine, once. It needs
-[Rust](https://rustup.rs) and [uv](https://docs.astral.sh/uv/), and takes about three minutes:
-
 ```bash
-uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi
+uvx abracadapi --help          # nothing to install, with uv
+uv tool install abracadapi     # to have the command `abracadapi`; also `pip install abracadapi`
 ```
 
-From 0.1.0 on there is nothing to install: `uvx abracadapi`. Linux, macOS and Windows.
+It is a single binary for Linux, macOS and Windows. To compile it yourself, with
+[Rust](https://rustup.rs): `uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi`.
 
 ## What it does
 
@@ -55,8 +57,7 @@ abracadapi connect openapi.json --to claude    # the agent can call this API, re
 The first one writes a skill in the project: from then on, the agent generates the client instead of
 writing it by hand, and says what a new version of the API breaks before touching the code. The second
 adds the MCP server to `.mcp.json` or `.codex/config.toml`, next to those that you have. Both are files
-that a team can share, and the credentials stay in variables such as `SHOP_TOKEN`. They call
-`uvx abracadapi`, so they work once it is on PyPI.
+that a team can share, and the credentials stay in variables such as `SHOP_TOKEN`.
 
 For any other agent, the skill alone: `npx skills add D10S0VSkY-OSS/abracadapi`.
 
@@ -276,7 +277,11 @@ Measured on a laptop, from start to end of the command:
 
 ## Tests
 
-@@APIS@@- **Real servers**: the four SDKs, the program and the MCP server create, change and delete things in
+- **2,509 APIs**: all the documents of [APIs.guru](https://apis.guru) that have operations, 1,005 of them in
+  OpenAPI 2.0. `ruff` and `ty` find nothing in the Python SDK, nor `gofmt` and `go vet` in the Go
+  one, nor `tsc` in the TypeScript one. Rust takes longer to compile: `clippy` finds nothing in the
+  753 tried.
+- **Real servers**: the four SDKs, the program and the MCP server create, change and delete things in
   Kubernetes, Keycloak, AWS Lambda (on LocalStack), an S3 server (RustFS), Petstore and Restful Booker. Between them they
   ask for a JWT, OAuth, a login with a browser, an API key, a cookie, basic credentials or a signature.
 - **Signatures**: the four languages give the same as botocore, the library of AWS.

@@ -9,9 +9,7 @@ compatibility: Needs uv, or abracadapi installed. Reads OpenAPI 2.0 (Swagger), 3
 
 Do not write an API client by hand when there is an OpenAPI document: generate it. Run it with
 `uvx abracadapi`. Nothing asks questions, errors go to standard error with an exit code that is not
-zero, and `--json` gives the result as JSON. If PyPI does not have it yet, install it once with
-`uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi` (it needs Rust, about three minutes) and
-run `abracadapi`.
+zero, and `--json` gives the result as JSON.
 
 DOCUMENT is a file or an `https://` address. A command that writes something saves the document of an
 address in the current folder, because `update` compares with it.
