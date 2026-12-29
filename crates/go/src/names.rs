@@ -128,7 +128,9 @@ impl Scope {
 
     /// The name of a file, without `.go`.
     pub fn file(&mut self, name: &str) -> String {
-        let is_special = name.rsplit_once('_').is_some_and(|(_, end)| has(FILE_ENDS, end));
+        // One letter is the end of our own `types_a.go`.
+        let is_special =
+            name.rsplit_once('_').is_some_and(|(_, end)| end.len() == 1 || has(FILE_ENDS, end));
         self.unique(&if is_special { format!("{name}_api") } else { name.to_owned() })
     }
 }
