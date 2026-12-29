@@ -3,18 +3,7 @@ use std::collections::HashMap;
 use anyhow::{Result, bail};
 use serde_json::Value;
 
-use crate::{Document, Operation, parameter::text};
-
-/// Where the credential goes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Auth {
-    Bearer,
-    /// `user:password`
-    Basic,
-    Header(String),
-    Query(String),
-    Cookie(String),
-}
+use crate::{Credential, Document, OAuth, Operation, auth, parameter::text};
 
 #[derive(Debug, Clone)]
 pub struct Api {
@@ -23,7 +12,10 @@ pub struct Api {
     pub description: String,
     /// The first server with its variables filled in. It may be relative.
     pub base_url: Option<String>,
-    pub auth: Auth,
+    /// The credentials that it takes. The first one is the most used.
+    pub credentials: Vec<Credential>,
+    /// Where to change an identifier and a secret for the first credential.
+    pub oauth: Option<OAuth>,
     pub operations: Vec<Operation>,
     /// What could not be read, in words for the person running the tool.
     pub warnings: Vec<String>,
@@ -41,7 +33,8 @@ impl Api {
             version: text(&info, "version"),
             description: text(&info, "description"),
             base_url: base_url(&document),
-            auth: auth(&document),
+            credentials: auth::credentials(&document, &operations),
+            oauth: auth::oauth(&document),
             operations,
             warnings,
             document,
@@ -88,34 +81,4 @@ fn base_url(doc: &Document) -> Option<String> {
         url = url.replace(&format!("{{{name}}}"), &default);
     }
     Some(url.trim_end_matches('/').to_owned()).filter(|url| !url.is_empty())
-}
-
-/// The first scheme that the document asks for, a bearer token before a user and
-/// password. Bearer too when it asks for none: many public documents leave it out.
-fn auth(doc: &Document) -> Auth {
-    let schemes = doc.root().pointer("/components/securitySchemes").and_then(Value::as_object);
-    let Some(schemes) = schemes else { return Auth::Bearer };
-    let asked = doc.root().get("security").and_then(Value::as_array).into_iter().flatten();
-    let asked = asked.filter_map(Value::as_object).flat_map(|option| option.keys());
-    let candidates = asked.filter_map(|name| schemes.get(name)).chain(schemes.values());
-    let found = candidates.filter_map(|scheme| read_scheme(doc.resolve(scheme).ok()?));
-    let found: Vec<Auth> = found.collect();
-    let bearer = found.contains(&Auth::Bearer) && found.first() == Some(&Auth::Basic);
-    let first = found.into_iter().next().filter(|_| !bearer);
-    first.unwrap_or(Auth::Bearer)
-}
-
-fn read_scheme(scheme: &Value) -> Option<Auth> {
-    let name = text(scheme, "name");
-    match scheme.get("type")?.as_str()? {
-        "http" if text(scheme, "scheme").eq_ignore_ascii_case("basic") => Some(Auth::Basic),
-        "http" | "oauth2" | "openIdConnect" => Some(Auth::Bearer),
-        "apiKey" => match scheme.get("in")?.as_str()? {
-            "header" => Some(Auth::Header(name)),
-            "query" => Some(Auth::Query(name)),
-            "cookie" => Some(Auth::Cookie(name)),
-            _ => None,
-        },
-        _ => None,
-    }
 }

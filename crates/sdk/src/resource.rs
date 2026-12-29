@@ -2,14 +2,14 @@
 
 use std::collections::BTreeSet;
 
+use api2sdk_plan::{Named, Place, pascal};
 use api2sdk_spec::{BodyKind, Location};
 
 use crate::{
     classes::{Classes, Side},
     imports::imports,
-    method::{Argument, Method, Place, Reply, Sources, style_name},
-    names::pascal,
-    naming::Named,
+    method::{Argument, Method, Reply, Sources, style_name},
+    names,
     text::{escape, string},
 };
 
@@ -34,7 +34,8 @@ pub fn write<'a>(
 ) -> Written {
     let mut used = BTreeSet::new();
     let mut sources = Sources { models, params, imports: &mut used };
-    let new = |named| Method::new(named, group, &mut sources);
+    let mut scope = names::of_group();
+    let new = |named: Named<'a>| Method::new(scope.unique(&named.name), named, group, &mut sources);
     let methods: Vec<Method> = operations.into_iter().map(new).collect();
     // The suffix keeps it apart from the client: an API called Items may have `items`.
     let class = format!("{}Resource", pascal(group));
@@ -139,8 +140,8 @@ fn write_method(method: &Method, is_async: bool, about: &str) -> String {
 }
 
 fn signature(arguments: &[Argument]) -> String {
-    let by_position = arguments.iter().filter(|argument| argument.is_positional());
-    let by_name = arguments.iter().filter(|argument| !argument.is_positional());
+    let by_position = arguments.iter().filter(|argument| argument.is_in_path);
+    let by_name = arguments.iter().filter(|argument| !argument.is_in_path);
     let mut all = vec!["self".to_owned()];
     all.extend(by_position.map(Argument::declaration));
     let named: Vec<String> = by_name.map(Argument::declaration).collect();
@@ -158,7 +159,7 @@ fn write_call(method: &Method) -> String {
     let operation = method.operation;
     let mut path = string(&operation.path);
     let mut parts = Vec::new();
-    for argument in method.arguments.iter().filter(|argument| argument.is_positional()) {
+    for argument in method.arguments.iter().filter(|argument| argument.is_in_path) {
         // Marks first: what is left of `{` in the document is only text.
         let wire = format!("{{{}}}", escape(&argument.wire));
         path = path.replace(&wire, &format!("\u{1}{}\u{2}", argument.name));

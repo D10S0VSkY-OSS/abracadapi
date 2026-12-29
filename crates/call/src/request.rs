@@ -1,8 +1,8 @@
 use anyhow::{Context, Result, bail};
-use api2sdk_spec::{BodyKind, Location};
+use api2sdk_spec::{BodyKind, Location, Operation};
 use serde_json::{Map, Value};
 
-use crate::{arguments::BODY, catalog::Entry, encode};
+use crate::{Arguments, BODY, encode};
 
 /// A request ready to send, without the credential.
 #[derive(Debug, PartialEq)]
@@ -18,16 +18,27 @@ pub struct Request {
 pub enum Payload {
     None,
     Bytes { content_type: String, bytes: Vec<u8> },
-    Parts(Vec<(String, String)>),
+    Parts(Vec<Part>),
+}
+
+/// A piece of a multipart body.
+#[derive(Debug, PartialEq)]
+pub enum Part {
+    Text { name: String, value: String },
+    File { name: String, file: String, bytes: Vec<u8> },
 }
 
 impl Request {
-    pub fn new(entry: &Entry, given: &Map<String, Value>, allow_slashes: bool) -> Result<Self> {
-        let operation = &entry.operation;
-        entry.arguments.check(operation, given)?;
+    pub fn new(
+        operation: &Operation,
+        arguments: &Arguments,
+        given: &Map<String, Value>,
+        allow_slashes: bool,
+    ) -> Result<Self> {
+        arguments.check(operation, given)?;
         let mut path = operation.path.clone();
         let (mut query, mut headers, mut cookies) = (Vec::new(), Vec::new(), Vec::new());
-        for (name, parameter) in entry.arguments.each(operation) {
+        for (name, parameter) in arguments.each(operation) {
             let Some(value) = given.get(name).filter(|value| !value.is_null()) else { continue };
             let pairs = || encode::pairs(&parameter.name, value, parameter.style);
             match parameter.location {
@@ -52,17 +63,18 @@ impl Request {
             let cookies: Vec<String> = cookies.iter().map(one).collect();
             headers.push(("cookie".to_owned(), cookies.join("; ")));
         }
-        let payload = payload(entry, given)?;
+        let payload = payload(operation, given)?;
         Ok(Self { method: operation.method.clone(), path, headers, payload })
     }
 }
 
-fn payload(entry: &Entry, given: &Map<String, Value>) -> Result<Payload> {
-    let Some((body, value)) = entry.operation.body.as_ref().zip(given.get(BODY)) else {
+fn payload(operation: &Operation, given: &Map<String, Value>) -> Result<Payload> {
+    let Some((body, value)) = operation.body.as_ref().zip(given.get(BODY)) else {
         return Ok(Payload::None);
     };
     if body.kind == BodyKind::Multipart {
-        return Ok(Payload::Parts(encode::form(value)?));
+        let part = |(name, value)| Part::Text { name, value };
+        return Ok(Payload::Parts(encode::form(value)?.into_iter().map(part).collect()));
     }
     let bytes = encode::body(body.kind, value).context("body")?;
     Ok(Payload::Bytes { content_type: body.content_type.clone(), bytes })

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use api2sdk_plan::{credentials, variable};
 use api2sdk_spec::{Api, Auth, BodyKind, Operation, summary};
 
 use crate::{
@@ -62,8 +63,10 @@ fn description(title: &str, areas: &BTreeMap<String, Vec<&Operation>>) -> String
 }
 
 fn call(api: &Api, skill: &Skill) -> String {
-    let variable = format!("{}_TOKEN", skill.name.to_ascii_uppercase().replace('-', "_"));
-    let credential = match &api.auth {
+    let all = credentials(api);
+    let auth = all.first().map_or(&Auth::Bearer, |one| one.auth);
+    let variable = variable(skill.name, "token");
+    let credential = match auth {
         Auth::Bearer => Some(format!("-H \"Authorization: Bearer ${variable}\"")),
         Auth::Basic => Some(format!("-u \"${variable}\"")),
         Auth::Header(name) if is_plain_name(name) => Some(format!("-H \"{name}: ${variable}\"")),
@@ -80,7 +83,7 @@ fn call(api: &Api, skill: &Skill) -> String {
         .filter(|path| crate::markdown::is_plain_url(&format!("http://x{path}")));
     let path = path.unwrap_or("/path");
     let option = credential.as_ref().map(|one| format!(" {one}")).unwrap_or_default();
-    let what = if api.auth == Auth::Basic { "`user:password`" } else { "the credential" };
+    let what = if *auth == Auth::Basic { "`user:password`" } else { "the credential" };
     let missing = if credential.is_some() {
         ""
     } else {

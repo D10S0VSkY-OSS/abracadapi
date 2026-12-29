@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use crate::{Body, Document, Parameter, Reply, parameter::text};
+use crate::{Body, Document, Parameter, Reply, auth, parameter::text};
 
 const METHODS: [&str; 7] = ["get", "head", "post", "put", "patch", "delete", "options"];
 
@@ -17,6 +17,8 @@ pub struct Operation {
     pub deprecated: bool,
     /// `security: []`: the operation needs no credential.
     pub public: bool,
+    /// The names of the credentials that it accepts.
+    pub credentials: Vec<String>,
     pub parameters: Vec<Parameter>,
     pub body: Option<Body>,
     pub reply: Reply,
@@ -74,6 +76,7 @@ impl Operation {
             tags: tags.filter_map(Value::as_str).map(str::to_owned).collect(),
             deprecated: op.get("deprecated").and_then(Value::as_bool).unwrap_or(false),
             public: op.get("security").and_then(Value::as_array).is_some_and(Vec::is_empty),
+            credentials: auth::asked(doc, op),
             parameters: parameters(doc, item, op)?,
             body: Body::read(doc, op).context("request body")?,
             reply: Reply::read(doc, op).context("responses")?,

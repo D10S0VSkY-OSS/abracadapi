@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import random
 from base64 import b64encode
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, Literal
@@ -16,9 +17,12 @@ from pydantic_core import to_jsonable_python
 
 from . import _values as values
 from ._errors import UnexpectedReply, error_of
+from ._oauth import Grant
 
 type Kind = Literal["json", "form", "multipart", "raw"]
-type Credential = tuple[Literal["bearer", "basic", "header", "query", "cookie"], str]
+type Place = Literal["bearer", "basic", "header", "query", "cookie"]
+# Where it goes, the name that it has there, and its value.
+type Credential = tuple[Place, str, str | None]
 
 _REPEATABLE = {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}
 _TEMPORARY = {408, 429, 500, 502, 503, 504}
@@ -48,33 +52,48 @@ class Base:
     def __init__(
         self,
         base_url: str,
-        token: str | None,
-        credential: Credential,
+        places: Sequence[tuple[Place, str, str]],
+        secrets: Sequence[str | None],
+        grant: Grant | None,
         max_retries: int,
         headers: Mapping[str, str] | None,
     ) -> None:
+        """``places`` says where each secret goes and the variable that has it when the
+        person does not give it."""
         self._base_url = base_url.rstrip("/")
-        self._token = token
-        self._credential = credential
+        self._credentials: list[Credential] = [
+            (place, name, secret or os.environ.get(variable))
+            for (place, name, variable), secret in zip(places, secrets, strict=True)
+        ]
+        self._grant = grant
         self._max_retries = max_retries
         self._headers = dict(headers or {})
 
-    def _arguments(self, call: Call) -> dict[str, Any]:
-        """The arguments of ``httpx.Client.build_request``."""
+    def _given(self, secret: str) -> Credential:
+        """A secret of the moment, in the place of the first credential."""
+        place, name, _ = self._credentials[0]
+        return place, name, secret
+
+    def _arguments(self, call: Call, fresh: Credential | None = None) -> dict[str, Any]:
+        """The arguments of ``httpx.Client.build_request``. ``fresh`` goes before the
+        other credentials."""
         query, cookies = list(call.query), list(call.cookies)
         headers = {"accept": "application/json, */*;q=0.5", **self._headers, **dict(call.headers)}
         url = call.url or httpx.URL(self._base_url + call.path)
         arguments: dict[str, Any] = {"method": call.method, "url": url}
-        place, name = self._credential
-        if self._token and place == "bearer":
-            headers["authorization"] = f"Bearer {self._token}"
-        elif self._token and place == "basic":
-            user, _, password = self._token.partition(":")
-            headers["authorization"] = _basic(user, password)
-        elif self._token and place == "header":
-            headers[name] = self._token
-        elif self._token:
-            (query if place == "query" else cookies).append((name, self._token))
+        signed: dict[str, str] = {}
+        for place, name, secret in [*([fresh] if fresh else []), *self._credentials]:
+            if not secret:
+                continue
+            if place == "query":
+                query.append((name, secret))
+            elif place == "cookie":
+                cookies.append((name, secret))
+            else:
+                # When two use the same header, the first wins.
+                key, value = _header(place, name, secret)
+                signed.setdefault(key, value)
+        headers |= signed
         if cookies:
             headers["cookie"] = "; ".join(f"{key}={value}" for key, value in cookies)
         if query:
@@ -156,8 +175,13 @@ def _backoff(attempt: int) -> float:
     return min(0.5 * 2**attempt, 8.0) * random.uniform(0.75, 1.25)
 
 
-def _basic(user: str, password: str) -> str:
-    return "Basic " + b64encode(f"{user}:{password}".encode()).decode()
+def _header(place: Place, name: str, secret: str) -> tuple[str, str]:
+    if place == "bearer":
+        return "authorization", f"Bearer {secret}"
+    if place == "basic":
+        pair = secret if ":" in secret else secret + ":"
+        return "authorization", "Basic " + b64encode(pair.encode()).decode()
+    return name.lower(), secret
 
 
 def _content(call: Call, headers: dict[str, str]) -> dict[str, Any]:

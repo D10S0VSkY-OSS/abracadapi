@@ -12,7 +12,7 @@ repository.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 api2sdk-spec.workspace = true
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset", "system-proxy", "multipart", "gzip"] }
+api2sdk-call.workspace = true
 rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["rt-multi-thread", "io-std", "macros", "net"] }
 

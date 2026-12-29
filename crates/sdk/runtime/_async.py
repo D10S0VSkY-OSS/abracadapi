@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Self
 
 import httpx
@@ -12,6 +12,7 @@ from ._base import (
     MAX_REDIRECTS,
     Base,
     Call,
+    Credential,
     check,
     next_cursor,
     next_link,
@@ -26,18 +27,35 @@ from ._pages import AsyncPage
 
 class AsyncBase(Base):
     _http: httpx.AsyncClient
+    _provider: Callable[[], str | Awaitable[str]] | None
+    _lock: asyncio.Lock
+
+    def _start(
+        self,
+        http: httpx.AsyncClient,
+        token: str | Callable[[], str | Awaitable[str]] | None,
+    ) -> None:
+        self._http = http
+        self._provider = None if isinstance(token, str) else token
+        self._lock = asyncio.Lock()
 
     async def send(self, call: Call, *, stream: bool = False) -> httpx.Response:
         """Sends a call, trying again when it is safe. It does not look at the status."""
-        attempt = 0
+        attempt, renewed = 0, False
         while True:
             response, failure = None, None
+            fresh = await self._fresh()
             try:
-                response = await self._follow(
-                    self._http.build_request(**self._arguments(call)), stream
-                )
+                request = self._http.build_request(**self._arguments(call, fresh))
+                response = await self._follow(request, stream)
             except httpx.TransportError as error:
                 failure = error
+            if response is not None and response.status_code == 401 and self._grant and not renewed:
+                # The API may forget a token before the time that it said.
+                await response.aclose()
+                self._grant.forget()
+                renewed = True
+                continue
             wait = self._wait(call, attempt, response)
             if wait is None and response is not None:
                 return response
@@ -47,6 +65,21 @@ class AsyncBase(Base):
                 await response.aclose()
             await asyncio.sleep(wait)
             attempt += 1
+
+    async def _fresh(self) -> Credential | None:
+        """A credential that changes: from a function of the person, or from OAuth."""
+        if self._provider is not None:
+            token = self._provider()
+            return self._given(token if isinstance(token, str) else await token)
+        if self._grant is None:
+            return None
+        async with self._lock:
+            if token := self._grant.current():
+                return "bearer", "", token
+            response = await self._http.post(**self._grant.request(in_body=False))
+            if response.is_client_error:
+                response = await self._http.post(**self._grant.request(in_body=True))
+            return "bearer", "", self._grant.save(response)
 
     async def _follow(self, request: httpx.Request, stream: bool) -> httpx.Response:
         response = await self._http.send(request, stream=stream)

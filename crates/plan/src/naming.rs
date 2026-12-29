@@ -1,44 +1,56 @@
 //! Which group each operation belongs to and what its method is called.
 
+use std::collections::{HashMap, HashSet};
+
 use api2sdk_spec::{Operation, ReplyKind, fixed_parts as fixed, is_version, without_accents};
 
-use crate::names::{Scope, snake};
+use crate::snake;
 
-/// What a client already has under its own name.
-const OF_CLIENT: [&str; 2] = ["send", "close"];
+/// The operations of one part of the API.
+pub struct Group<'a> {
+    /// In `snake_case`, and it may be a word that the language keeps for itself.
+    pub name: String,
+    pub methods: Vec<Named<'a>>,
+}
 
+#[derive(Clone)]
 pub struct Named<'a> {
-    pub method: String,
+    /// The same, and two methods of a group may share it.
+    pub name: String,
     pub operation: &'a Operation,
 }
 
 /// The operations by group, in the order of the document.
-pub fn groups(operations: &[Operation]) -> Vec<(String, Vec<Named<'_>>)> {
-    let mut groups: Vec<(String, Scope, Vec<Named>)> = Vec::new();
+pub fn groups(operations: &[Operation]) -> Vec<Group<'_>> {
+    let mut groups: Vec<Group> = Vec::new();
+    // Which paths can be read, to look at them once.
+    let readable: HashSet<&str> = operations
+        .iter()
+        .filter(|operation| operation.method == "GET")
+        .map(|operation| operation.path.as_str())
+        .collect();
+    let mut places: HashMap<String, usize> = HashMap::new();
     for operation in operations {
-        let group = Scope::with(&OF_CLIENT).unique(&group(operation));
-        let at = groups.iter().position(|(name, ..)| *name == group);
-        let at = at.unwrap_or_else(|| {
-            groups.push((group.clone(), Scope::default(), Vec::new()));
+        let name = group(operation);
+        let at = *places.entry(name.clone()).or_insert_with(|| {
+            groups.push(Group { name: name.clone(), methods: Vec::new() });
             groups.len() - 1
         });
-        let Some((_, scope, named)) = groups.get_mut(at) else { continue };
-        named.push(Named {
-            method: scope.unique_method(&method(operation, &group, operations)),
-            operation,
-        });
+        let method = method(operation, &name, readable.contains(operation.path.as_str()));
+        if let Some(group) = groups.get_mut(at) {
+            group.methods.push(Named { name: method, operation });
+        }
     }
-    groups.into_iter().map(|(name, _, named)| (name, named)).collect()
+    groups
 }
 
 fn group(operation: &Operation) -> String {
     snake(&without_accents(operation.area()))
 }
 
-fn method(operation: &Operation, group: &str, all: &[Operation]) -> String {
+fn method(operation: &Operation, group: &str, is_readable: bool) -> String {
     if is_made_from_path(operation) {
-        let is_read = |other: &Operation| other.method == "GET" && other.path == operation.path;
-        return from_path(operation, group, all.iter().any(is_read));
+        return from_path(operation, group, is_readable);
     }
     // `issues/list-comments` and `issues.list_comments`
     if let Some((_, name)) = operation.id.rsplit_once(['/', '.']) {

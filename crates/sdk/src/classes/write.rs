@@ -1,11 +1,12 @@
 //! The text of the classes.
 
+use api2sdk_plan::{pascal, snake};
 use api2sdk_spec::{Field, Object, Type};
 
 use super::{Classes, Side};
 use crate::{
     imports::imports,
-    names::{Scope, is_name, pascal, snake},
+    names::{self, is_name},
     text::{docstring, string},
 };
 
@@ -58,7 +59,7 @@ impl Classes<'_> {
             out.push_str(&docstring(&[about.to_owned()], 4));
             out.push('\n');
         }
-        let mut scope = Scope::of_model();
+        let mut scope = names::of_model();
         for field in &object.fields {
             let name = scope.unique(&snake(&field.name));
             let mut ty = self.write(&field.ty, &format!("{class}{}", pascal(&field.name)), "");

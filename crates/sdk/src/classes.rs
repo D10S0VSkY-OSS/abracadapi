@@ -4,12 +4,10 @@ mod write;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use api2sdk_spec::{Document, Object, Type, summary};
+use api2sdk_plan::{Scope, pascal};
+use api2sdk_spec::{Document, Type, summary};
 
-use crate::{
-    names::{Scope, pascal},
-    text::literal,
-};
+use crate::{names, text::literal};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
@@ -35,15 +33,15 @@ impl<'a> Classes<'a> {
         Self {
             doc,
             side,
-            scope: Scope::of_classes(),
+            scope: names::of_classes(),
             named: HashMap::new(),
             pending: VecDeque::new(),
             imports: BTreeSet::new(),
         }
     }
 
-    pub fn read(&self, schema: &serde_json::Value) -> Type {
-        Type::read(self.doc, schema)
+    pub fn doc(&self) -> &'a Document {
+        self.doc
     }
 
     /// The type as written in `resources/*.py`, and what that file has to import;
@@ -168,17 +166,5 @@ impl<'a> Classes<'a> {
             target = Type::read(self.doc, schema);
         }
         true
-    }
-
-    /// The fields of a body whose values can be written as arguments.
-    pub fn fields_of(&self, ty: &Type) -> Option<Object> {
-        match ty {
-            Type::Object(object) => Some(object.clone()),
-            Type::Named(name) => {
-                let ty = Type::read(self.doc, self.doc.component(name)?);
-                if let Type::Object(object) = ty { Some(object) } else { None }
-            }
-            _ => None,
-        }
     }
 }

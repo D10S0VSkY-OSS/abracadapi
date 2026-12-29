@@ -1,13 +1,13 @@
-//! One operation as a Python method.
+//! A method of the plan with Python names and types.
 
 use std::collections::BTreeSet;
 
-use api2sdk_spec::{Body, BodyKind, Location, Operation, ReplyKind, Style, Type, summary};
+use api2sdk_plan::{Method as Plan, Named, Place, Reply as Planned, pascal};
+use api2sdk_spec::{Operation, Style, Type, summary};
 
 use crate::{
     classes::Classes,
-    names::{Scope, pascal, snake},
-    naming::Named,
+    names,
     text::{docstring, string, wrap},
 };
 
@@ -29,14 +29,10 @@ pub struct Argument {
     pub required: bool,
     pub about: String,
     pub place: Place,
+    pub is_in_path: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Place {
-    In(Location, Style),
-    Body,
-}
-
+/// The same as in the plan, with the types written.
 #[derive(PartialEq, Eq)]
 pub enum Reply {
     Nothing,
@@ -44,9 +40,7 @@ pub enum Reply {
     Bytes,
     Json(String),
     Events(String),
-    /// The type of the items; the next page is in the `Link` header.
     Linked(String),
-    /// The type of the page, of its items, and the parameter for the next one.
     Cursor(String, String, &'static str),
 }
 
@@ -72,29 +66,34 @@ impl Sources<'_, '_> {
 }
 
 impl<'a> Method<'a> {
-    pub fn new(named: Named<'a>, group: &str, sources: &mut Sources) -> Self {
-        let Named { method: name, operation } = named;
+    pub fn new(name: String, named: Named<'a>, group: &str, sources: &mut Sources) -> Self {
         let hint = format!("{}{}", pascal(group), pascal(&name));
-        let mut scope = Scope::with(&["models"]);
-        let mut arguments = Vec::new();
-        for parameter in &operation.parameters {
-            let ty = sources.params.read(&parameter.schema);
-            arguments.push(Argument {
-                name: scope.unique(&snake(&parameter.name)),
-                wire: parameter.name.clone(),
-                ty: sources.input(&ty, &format!("{hint}{}", pascal(&parameter.name))),
-                required: parameter.required,
-                about: summary(&parameter.description, 200),
-                place: Place::In(parameter.location, parameter.style),
-            });
-        }
-        let body = operation.body.as_ref();
-        let (fields, body_is_open) =
-            body.map(|body| body_arguments(body, &hint, &mut scope, sources)).unwrap_or_default();
-        arguments.extend(fields);
-        // Required first: Python wants it so for the ones given by position.
-        arguments.sort_by_key(|argument| (!argument.is_positional(), !argument.required));
-        let reply = reply(operation, &hint, sources);
+        let plan = Plan::new(sources.params.doc(), named);
+        let mut scope = names::of_method();
+        let argument = |one: api2sdk_plan::Argument| Argument {
+            ty: sources.input(&one.ty, &format!("{hint}{}", pascal(&one.name))),
+            name: scope.unique(&one.name),
+            is_in_path: one.is_in_path(),
+            wire: one.wire,
+            required: one.required,
+            about: one.about,
+            place: one.place,
+        };
+        let arguments = plan.arguments.into_iter().map(argument).collect();
+        let hint = &format!("{hint}Reply");
+        let reply = match plan.reply {
+            Planned::Nothing => Reply::Nothing,
+            Planned::Text => Reply::Text,
+            Planned::Bytes => Reply::Bytes,
+            Planned::Json(ty) => Reply::Json(sources.output(&ty, hint)),
+            Planned::Events(ty) => Reply::Events(sources.output(&ty, hint)),
+            Planned::Linked(item) => Reply::Linked(sources.output(&item, hint)),
+            Planned::Cursor { page, item, parameter } => {
+                let page = sources.output(&page, hint);
+                Reply::Cursor(page, sources.output(&item, &format!("{hint}Item")), parameter)
+            }
+        };
+        let (operation, body_is_open) = (plan.operation, plan.body_is_open);
         Self { name, operation, arguments, reply, body_is_open }
     }
 
@@ -128,89 +127,11 @@ impl<'a> Method<'a> {
 }
 
 impl Argument {
-    pub fn is_positional(&self) -> bool {
-        matches!(self.place, Place::In(Location::Path, _))
-    }
-
     pub fn declaration(&self) -> String {
         match self.required {
             true => format!("{}: {}", self.name, self.ty),
             false => format!("{}: {} | Omit = OMIT", self.name, self.ty),
         }
-    }
-}
-
-/// One argument per field when the body is an object; if not, `body`.
-fn body_arguments(
-    body: &Body,
-    hint: &str,
-    scope: &mut Scope,
-    sources: &mut Sources,
-) -> (Vec<Argument>, bool) {
-    let ty = sources.params.read(&body.schema);
-    let fields = sources.params.fields_of(&ty).filter(|_| body.kind != BodyKind::Raw);
-    let Some(object) = fields else {
-        let ty = if body.kind == BodyKind::Raw { Type::Any } else { ty };
-        let whole = Argument {
-            name: scope.unique("body"),
-            wire: String::new(),
-            ty: sources.input(&ty, &format!("{hint}Body")),
-            required: body.required,
-            about: String::new(),
-            place: Place::Body,
-        };
-        return (vec![whole], false);
-    };
-    let mut argument = |field: api2sdk_spec::Field| Argument {
-        name: scope.unique(&snake(&field.name)),
-        ty: sources.input(&field.ty, &format!("{hint}{}", pascal(&field.name))),
-        wire: field.name,
-        required: field.required && body.required,
-        about: summary(&field.description, 200),
-        place: Place::Body,
-    };
-    (object.fields.into_iter().map(&mut argument).collect(), true)
-}
-
-fn reply(operation: &Operation, hint: &str, sources: &mut Sources) -> Reply {
-    let hint = &format!("{hint}Reply");
-    let ty = sources.models.read(&operation.reply.schema);
-    match operation.reply.kind {
-        ReplyKind::Empty => Reply::Nothing,
-        ReplyKind::Text => Reply::Text,
-        ReplyKind::Binary => Reply::Bytes,
-        ReplyKind::Events => Reply::Events(sources.output(&ty, hint)),
-        ReplyKind::Json => {
-            let has = |names: &[&str]| {
-                operation
-                    .parameters
-                    .iter()
-                    .any(|parameter| names.contains(&parameter.name.as_str()))
-            };
-            let is_read = operation.method == "GET";
-            if let (Type::List(item), true, true) = (&ty, is_read, has(&["page", "per_page"])) {
-                return Reply::Linked(sources.output(item, hint));
-            }
-            let item = sources.models.fields_of(&ty).and_then(|object| cursor_item(&object.fields));
-            if let (Some(item), true, true) = (item, is_read, has(&["starting_after"])) {
-                let page = sources.output(&ty, hint);
-                return Reply::Cursor(
-                    page,
-                    sources.output(&item, &format!("{hint}Item")),
-                    "starting_after",
-                );
-            }
-            Reply::Json(sources.output(&ty, hint))
-        }
-    }
-}
-
-/// The items of `{"data": [...], "has_more": true}`.
-fn cursor_item(fields: &[api2sdk_spec::Field]) -> Option<Type> {
-    let field = |name: &str| fields.iter().find(|field| field.name == name && field.required);
-    match (&field("data")?.ty, &field("has_more")?.ty) {
-        (Type::List(item), Type::Bool) => Some((**item).clone()),
-        _ => None,
     }
 }
 

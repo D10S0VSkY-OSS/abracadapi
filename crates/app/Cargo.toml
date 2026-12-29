@@ -1,0 +1,22 @@
+[package]
+name = "api2sdk-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+api2sdk-call.workspace = true
+api2sdk-plan.workspace = true
+api2sdk-spec.workspace = true
+clap = { version = "4", features = ["string"] }
+clap_complete = "4"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "net", "time"] }
+
+[lints]
+workspace = true

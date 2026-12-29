@@ -102,7 +102,7 @@ fn finds_the_server_and_the_credential() {
         } },
     }));
     assert_eq!(api.base_url.as_deref(), Some("https://eu.test"));
-    assert_eq!(api.auth, Auth::Bearer);
+    assert_eq!(api.credentials.first().map(|one| &one.auth), Some(&Auth::Bearer));
 }
 
 #[test]

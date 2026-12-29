@@ -1,10 +1,10 @@
 //! `client.py` and `__init__.py`.
 
+use api2sdk_plan::{NamedCredential, Scope, credentials, pascal, variable};
 use api2sdk_spec::{Api, Auth, summary};
 
 use crate::{
     imports::import,
-    names::{Scope, pascal},
     resource::Resource,
     text::{docstring, string},
 };
@@ -38,9 +38,9 @@ const OTHERS: [&str; 7] =
 impl<'a> Client<'a> {
     pub fn new(api: &'a Api, package: &str, resources: &'a [Resource]) -> Self {
         Self {
-            class: Scope::with(&[&ERRORS[..], &OTHERS[..]].concat()).unique(&pascal(package)),
+            class: Scope::new(&[&ERRORS, &OTHERS]).unique(&pascal(package)),
             package: package.to_owned(),
-            variable: format!("{}_TOKEN", package.to_uppercase()),
+            variable: variable(package, "token"),
             api,
             resources,
         }
@@ -59,21 +59,27 @@ impl<'a> Client<'a> {
             Some(url) => format!("base_url: str = {}", string(url)),
             None => "base_url: str".to_owned(),
         };
-        let (place, name) = match &self.api.auth {
-            Auth::Bearer => ("bearer", ""),
-            Auth::Basic => ("basic", ""),
-            Auth::Header(name) => ("header", name.as_str()),
-            Auth::Query(name) => ("query", name.as_str()),
-            Auth::Cookie(name) => ("cookie", name.as_str()),
+        let places: String = credentials(self.api)
+            .iter()
+            .map(|one| {
+                let (place, name) = place(one.auth);
+                let variable = variable(&self.package, &one.name);
+                format!("    (\"{place}\", {}, \"{variable}\"),\n", string(name))
+            })
+            .collect();
+        let (os, grant) = match self.api.oauth {
+            Some(_) => ("import os\n", "from ._oauth import grant\n"),
+            None => ("", ""),
         };
         let head = format!(
-            "\"\"\"The clients.\"\"\"\n\nfrom __future__ import annotations\n\nimport os\nfrom collections.abc import Mapping\n\
-             from functools import cached_property\nfrom typing import TYPE_CHECKING\n\nimport httpx\n\n\
-             from ._async import AsyncBase\nfrom ._base import Credential\nfrom ._sync import SyncBase\n\n\
-             if TYPE_CHECKING:\n{}\n_CREDENTIAL: Credential = (\"{place}\", {})\n",
+            "\"\"\"The clients.\"\"\"\n\nfrom __future__ import annotations\n\n{os}\
+             from collections.abc import {{names}}\nfrom functools import cached_property\n\
+             from typing import TYPE_CHECKING\n\nimport httpx\n\nfrom ._async import AsyncBase\n\
+             from ._base import Place\n{grant}from ._sync import SyncBase\n\n\
+             if TYPE_CHECKING:\n{}\n_PLACES: list[tuple[Place, str, str]] = [\n{places}]\n",
             if types.is_empty() { "    pass\n" } else { &types },
-            string(name)
         );
+        let head = head.replace("{names}", "Awaitable, Callable, Mapping");
         let sync = self.write_class("", "SyncBase", "httpx.Client", &base);
         let asynchronous = self.write_class("Async", "AsyncBase", "httpx.AsyncClient", &base);
         format!("{head}{sync}{asynchronous}")
@@ -86,23 +92,42 @@ impl<'a> Client<'a> {
         } else {
             summary(&self.api.title, 90)
         };
-        let credential = match self.api.auth {
-            Auth::Basic => "``token`` is ``user:password``",
-            _ => "``token`` is the credential",
+        let parts = [title, about, self.credentials_help()];
+        let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+        let credentials = credentials(self.api);
+        let others = credentials.iter().skip(1);
+        let options: String = others
+            .clone()
+            .map(|one| format!("        {}: str | None = None,\n", one.name))
+            .collect();
+        let names: String = others.map(|one| format!(", {}", one.name)).collect();
+        let token = if prefix.is_empty() { "str" } else { "str | Awaitable[str]" };
+        let (oauth, grant) = match &self.api.oauth {
+            Some(oauth) => (
+                format!(
+                    "        client_id: str | None = None,\n        client_secret: str | None = None,\n        \
+                     scopes: str = \"\",\n        token_url: str = {},\n",
+                    string(&oauth.token_url)
+                ),
+                format!(
+                    "None\n        if not (token or os.environ.get(_PLACES[0][2])):\n            oauth = grant(\n                \
+                     \"{}\", base_url, token_url, client_id, client_secret, scopes\n            )",
+                    variable(&self.package, "").trim_end_matches('_')
+                ),
+            ),
+            None => (String::new(), "None".to_owned()),
         };
-        let token = format!("{credential}. Without it, the client reads {}.", self.variable);
-        let parts: Vec<String> =
-            [title, about, token].into_iter().filter(|part| !part.is_empty()).collect();
         let mut out =
             format!("\n\nclass {prefix}{}({parent}):\n{}", self.class, docstring(&parts, 4));
         out.push_str(&format!(
-            "\n    def __init__(\n        self,\n        *,\n        token: str | None = None,\n        {base},\n        \
+            "\n    def __init__(\n        self,\n        *,\n        \
+             token: str | Callable[[], {token}] | None = None,\n{options}{oauth}        {base},\n        \
              timeout: float = 60.0,\n        max_retries: int = 2,\n        headers: Mapping[str, str] | None = None,\n        \
              http_client: {http} | None = None,\n    ) -> None:\n        \
-             token = token or os.environ.get(\"{}\")\n        \
-             super().__init__(base_url, token, _CREDENTIAL, max_retries, headers)\n        \
-             self._http = http_client or {http}(timeout=timeout)\n",
-            self.variable
+             oauth = {grant}\n        \
+             secrets = [token if isinstance(token, str) else None{names}]\n        \
+             super().__init__(base_url, _PLACES, secrets, oauth, max_retries, headers)\n        \
+             self._start(http_client or {http}(timeout=timeout), token)\n",
         ));
         for resource in self.resources {
             let class = format!("{prefix}{}", resource.class);
@@ -113,6 +138,16 @@ impl<'a> Client<'a> {
             ));
         }
         out
+    }
+
+    /// Which credential each option is.
+    fn credentials_help(&self) -> String {
+        let one = |one: &NamedCredential| {
+            let is_pair = if *one.auth == Auth::Basic { ", as ``user:password``" } else { "" };
+            format!("``{}`` ({}{is_pair})", one.name, variable(&self.package, &one.name))
+        };
+        let all: Vec<String> = credentials(self.api).iter().map(one).collect();
+        format!("Credentials, or the variables that have them: {}.", all.join(", "))
     }
 
     pub fn write_init(&self) -> String {
@@ -139,5 +174,16 @@ impl<'a> Client<'a> {
              {clients}\n__all__ = [\n{quoted}]\n",
             docstring(&[if title.is_empty() { class.clone() } else { title }], 0)
         )
+    }
+}
+
+/// Where a credential goes and the name that it has there.
+fn place(auth: &Auth) -> (&'static str, &str) {
+    match auth {
+        Auth::Bearer => ("bearer", ""),
+        Auth::Basic => ("basic", ""),
+        Auth::Header(name) => ("header", name),
+        Auth::Query(name) => ("query", name),
+        Auth::Cookie(name) => ("cookie", name),
     }
 }
