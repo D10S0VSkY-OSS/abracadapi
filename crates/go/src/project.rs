@@ -1,6 +1,6 @@
 //! What makes the output a module: `go.mod` and `README.md`.
 
-use api2sdk_plan::variable;
+use abracadapi_plan::variable;
 
 use crate::client::Client;
 
@@ -29,7 +29,7 @@ fn readme(client: &Client, module: &str) -> String {
         None => String::new(),
     };
     format!(
-        "# {title}\n\nGo client, written by [api2sdk](https://github.com/D10S0VSkY-OSS/api2sdk) \
+        "# {title}\n\nGo client, written by [abracadapi](https://github.com/D10S0VSkY-OSS/abracadapi) \
          from the OpenAPI document.\nChanges made here are lost when it is written again.\n\n\
          ```go\nimport \"{module}\"\n\nclient, err := {package}.New({base}\n\t\
          {package}.WithToken(\"...\"), // or the variable {variable}\n)\n\

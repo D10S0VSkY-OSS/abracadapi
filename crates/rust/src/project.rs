@@ -37,7 +37,7 @@ fn readme(client: &Client, resources: &[Resource]) -> String {
         format!("{}().{call}", group.name)
     });
     format!(
-        "# {title}\n\nRust client, written by [api2sdk](https://github.com/D10S0VSkY-OSS/api2sdk) from the \
+        "# {title}\n\nRust client, written by [abracadapi](https://github.com/D10S0VSkY-OSS/abracadapi) from the \
          OpenAPI document.\nChanges made here are lost when it is written again.\n\n```rust\nuse {package}::{class};\n\n\
          // Or the variable {variable}.\nlet client = {class}::builder({base}).token(\"...\").build()?;\n\
          let result = client.{example}.await?;\n```\n\n\

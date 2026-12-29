@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use api2sdk_spec::{Object, summary};
+use abracadapi_spec::{Object, summary};
 
 use super::{Place, Side, Types};
 use crate::{

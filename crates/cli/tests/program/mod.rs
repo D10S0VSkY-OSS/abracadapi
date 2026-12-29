@@ -3,7 +3,7 @@ use std::{path::PathBuf, process::Command};
 /// Writes the program of a document.
 pub fn write(document: &str, folder: &tempfile::TempDir, name: &str, options: &[&str]) -> PathBuf {
     let out = folder.path().join(name);
-    let mut command = Command::new(env!("CARGO_BIN_EXE_api2sdk"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_abracadapi"));
     command.args(["cli", document, "--out"]).arg(&out).args(options);
     let output = command.output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));

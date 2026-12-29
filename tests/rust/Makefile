@@ -2,7 +2,7 @@
 ROOT := ../..
 OUT := $(ROOT)/target/rust
 DATA := $(ROOT)/crates/cli/tests/data
-BUILD := cargo run --quiet --locked --manifest-path $(ROOT)/Cargo.toml -p api2sdk -- build --lang rust
+BUILD := cargo run --quiet --locked --manifest-path $(ROOT)/Cargo.toml -p abracadapi -- build --lang rust
 CARGO := cd $(OUT) && CARGO_TARGET_DIR=$(abspath $(OUT))/target
 
 .PHONY: ci

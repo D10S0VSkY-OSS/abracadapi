@@ -11,8 +11,8 @@ mod text;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use api2sdk_plan::{groups, title};
-use api2sdk_spec::Api;
+use abracadapi_plan::{groups, title};
+use abracadapi_spec::Api;
 
 use classes::{Classes, Side};
 

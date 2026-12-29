@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use api2sdk_spec::{Document, Object, Type};
+use abracadapi_spec::{Document, Object, Type};
 use serde_json::Value;
 
 pub struct Graph<'a> {

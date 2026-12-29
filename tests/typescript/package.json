@@ -1,5 +1,5 @@
 {
-	"name": "api2sdk-typescript-tests",
+	"name": "abracadapi-typescript-tests",
 	"private": true,
 	"type": "module",
 	"devDependencies": {

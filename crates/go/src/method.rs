@@ -1,7 +1,7 @@
 //! One method of a service.
 
-use api2sdk_plan::{Argument, Method as Plan, Named, Place, Reply};
-use api2sdk_spec::{Body, BodyKind, Location, Style, Type, summary};
+use abracadapi_plan::{Argument, Method as Plan, Named, Place, Reply};
+use abracadapi_spec::{Body, BodyKind, Location, Style, Type, summary};
 
 use crate::{
     names::{Scope, exported},

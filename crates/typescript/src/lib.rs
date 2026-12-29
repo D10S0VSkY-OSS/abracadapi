@@ -12,8 +12,8 @@ mod types;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use api2sdk_plan::{Scope, groups, pascal, title};
-use api2sdk_spec::Api;
+use abracadapi_plan::{Scope, groups, pascal, title};
+use abracadapi_spec::Api;
 
 use client::Client;
 use resource::Resource;

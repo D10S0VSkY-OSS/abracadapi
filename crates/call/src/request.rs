@@ -1,5 +1,5 @@
+use abracadapi_spec::{BodyKind, Location, Operation};
 use anyhow::{Context, Result, bail};
-use api2sdk_spec::{BodyKind, Location, Operation};
 use serde_json::{Map, Value};
 
 use crate::{Arguments, BODY, encode};

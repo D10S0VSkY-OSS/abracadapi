@@ -3,8 +3,8 @@
 mod body;
 mod inputs;
 
-use api2sdk_plan::{Method as Plan, Named, Place, Reply};
-use api2sdk_spec::{Location, Operation, Style, summary};
+use abracadapi_plan::{Method as Plan, Named, Place, Reply};
+use abracadapi_spec::{Location, Operation, Style, summary};
 
 use crate::{
     docs::{code, docs},

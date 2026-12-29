@@ -2,7 +2,7 @@
 
 mod taken;
 
-use api2sdk_plan::{Scope, snake};
+use abracadapi_plan::{Scope, snake};
 use taken::{BUILT_IN, MODULES, OF_MODELS, RESERVED};
 
 /// `Platform` gives `platform_api`, because Python has its own `platform`.

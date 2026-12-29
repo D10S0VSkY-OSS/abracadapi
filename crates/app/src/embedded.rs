@@ -6,12 +6,12 @@ use std::{
     path::Path,
 };
 
+use abracadapi_spec::{Api, Document};
 use anyhow::{Context, Result};
-use api2sdk_spec::{Api, Document};
 use serde_json::{Value, json};
 
 /// The last bytes of a program with a document, after the length of the document.
-const MARK: &[u8; 16] = b"api2sdk-embedded";
+const MARK: &[u8; 16] = b"abracadapi-embed";
 const TAIL: i64 = 24;
 
 pub struct Embedded {
@@ -20,26 +20,37 @@ pub struct Embedded {
     pub base_url: Option<String>,
     pub allow_write: bool,
     pub only: Vec<String>,
+    /// The words that write it again.
+    pub recipe: Vec<String>,
     pub document: Value,
 }
 
 impl Embedded {
-    /// The document of this program. `api2sdk` itself has none.
+    /// The document of this program. `abracadapi` itself has none.
     pub fn of_this_program() -> Result<Option<Self>> {
         // Without a way to read its own file, it can only be the plain one.
-        let Ok(mut file) = env::current_exe().and_then(fs::File::open) else { return Ok(None) };
+        env::current_exe().map_or(Ok(None), |program| Self::of(&program))
+    }
+
+    /// The document of a program that `write` made.
+    pub fn of(program: &Path) -> Result<Option<Self>> {
+        let Ok(mut file) = fs::File::open(program) else { return Ok(None) };
         let Some(length) = length(&mut file) else { return Ok(None) };
         file.seek(SeekFrom::End(-TAIL - length))?;
         let mut bytes = vec![0; usize::try_from(length)?];
         file.read_exact(&mut bytes)?;
         let mut all: Value = serde_json::from_slice(&bytes).context("this program is damaged")?;
         let text = |name: &str| all.get(name).and_then(Value::as_str).map(str::to_owned);
-        let only = all.get("only").and_then(Value::as_array).into_iter().flatten();
+        let words = |name: &str| {
+            let all = all.get(name).and_then(Value::as_array).into_iter().flatten();
+            all.filter_map(Value::as_str).map(str::to_owned).collect()
+        };
         Ok(Some(Self {
             name: text("name").unwrap_or_default(),
             base_url: text("base_url"),
             allow_write: all.get("allow_write") == Some(&Value::Bool(true)),
-            only: only.filter_map(Value::as_str).map(str::to_owned).collect(),
+            only: words("only"),
+            recipe: words("recipe"),
             document: all.get_mut("document").map(Value::take).unwrap_or_default(),
         }))
     }
@@ -69,9 +80,10 @@ pub fn is_ours(path: &Path) -> bool {
 
 /// Copies this program to `out` with the document at its end.
 pub fn write(out: &Path, embedded: &Embedded) -> Result<()> {
-    let Embedded { name, base_url, allow_write, only, document } = embedded;
+    let Embedded { name, base_url, allow_write, only, recipe, document } = embedded;
     let bytes = serde_json::to_vec(&json!({
         "name": name, "base_url": base_url, "allow_write": allow_write, "only": only,
+        "recipe": recipe,
         "document": document,
     }))?;
     let mut program = fs::read(env::current_exe()?)?;

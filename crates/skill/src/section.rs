@@ -1,6 +1,6 @@
 //! One operation in a reference file.
 
-use api2sdk_spec::{
+use abracadapi_spec::{
     Body, BodyKind, Document, Location, Operation, Parameter, Style, Type, digest, outline, summary,
 };
 

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
+use abracadapi_call::{Answer, Request, Target};
+use abracadapi_spec::outline;
 use anyhow::{Context, Result, bail};
-use api2sdk_call::{Answer, Request, Target};
-use api2sdk_spec::outline;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     model::{
@@ -132,7 +132,7 @@ impl ServerHandler for Server {
             help.push_str(" Read-only: operations that change data are not available.");
         }
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("api2sdk", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new("abracadapi", env!("CARGO_PKG_VERSION")))
             .with_instructions(help)
     }
 

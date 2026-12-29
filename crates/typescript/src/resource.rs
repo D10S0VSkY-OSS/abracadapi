@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use api2sdk_plan::{Group, Scope, camel, pascal};
+use abracadapi_plan::{Group, Scope, camel, pascal};
 
 use crate::{
     method::{Method, Places},

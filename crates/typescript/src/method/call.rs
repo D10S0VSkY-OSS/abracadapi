@@ -1,7 +1,7 @@
 //! What a method sends.
 
-use api2sdk_plan::{Argument, Place as In, Reply};
-use api2sdk_spec::{Body, BodyKind, Location, Style, Type};
+use abracadapi_plan::{Argument, Place as In, Reply};
+use abracadapi_spec::{Body, BodyKind, Location, Style, Type};
 
 use super::{Given, Method};
 use crate::{

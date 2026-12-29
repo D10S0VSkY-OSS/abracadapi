@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-use api2sdk_plan::{Scope, pascal, snake};
-use api2sdk_spec::without_accents;
+use abracadapi_plan::{Scope, pascal, snake};
+use abracadapi_spec::without_accents;
 
 /// The longest name of a type. Those made from many nested fields are cut.
 const LONGEST: usize = 60;

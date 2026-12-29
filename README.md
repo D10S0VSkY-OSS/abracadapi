@@ -1,15 +1,16 @@
-# api2sdk
+# abracadapi
 
 Turn any OpenAPI file into an SDK for Python, TypeScript, Go or Rust, a command line program, an MCP
 server or an agent skill. One small binary written in Rust: no account, no telemetry, nothing to
 configure.
 
 ```bash
-uvx api2sdk build openapi.json --out my_api                    # a Python SDK
-uvx api2sdk build openapi.json --lang typescript --out my-api  # or go, or rust
-uvx api2sdk cli openapi.json --out bin/my-api                  # a command line program
-uvx api2sdk mcp openapi.json                                   # an MCP server, running
-uvx api2sdk skill openapi.json --out skills/my-api             # a skill for agents
+uvx abracadapi build openapi.json --out my_api                    # a Python SDK
+uvx abracadapi build openapi.json --lang typescript --out my-api  # or go, or rust
+uvx abracadapi cli openapi.json --out bin/my-api                  # a command line program
+uvx abracadapi mcp openapi.json                                   # an MCP server, running
+uvx abracadapi skill openapi.json --out skills/my-api             # a skill for agents
+uvx abracadapi update --from new.json                             # the API changed: all of it again
 ```
 
 It reads OpenAPI 3.0 and 3.1, in JSON or YAML.
@@ -21,8 +22,10 @@ not depend on this project: the code is yours.
 
 - Typed errors, timeouts, file uploads, server-sent events, and pages that follow each other.
 - Tries again only what is safe to repeat: GET, HEAD, PUT, DELETE, or a call refused with a 429.
-- An answer that does not match the document is an error that carries the answer.
-- `--out` has to be new, empty, or a folder that api2sdk wrote. Anything else is left alone.
+- Every argument and every answer has its type. While it runs, Python (with Pydantic) and Rust (with
+  serde) also check the answer, and one that does not match the document is an error that carries it.
+  Go checks the types but not what is missing. TypeScript trusts the API, as `fetch` does.
+- `--out` has to be new, empty, or a folder that abracadapi wrote. Anything else is left alone.
 
 **Python**, with httpx and Pydantic. `AsyncMyApi` has the same methods with `await`.
 
@@ -36,7 +39,8 @@ for issue in client.issues.list_for_repo("owner", "repo"):  # goes through every
     print(issue.title)
 ```
 
-**TypeScript**, with no dependencies, for Node 20.3 or later and Bun.
+**TypeScript**, with no dependencies, for Node 20.3 or later, Bun and the browser. In React, call it
+from TanStack Query or from an effect. A secret token belongs in a server, never in a page.
 
 ```ts
 import { MyApi, NotFound } from "my-api";
@@ -71,7 +75,7 @@ while let Some(issue) = page.next().await { println!("{}", issue?.title); }
 ## Command line program
 
 ```bash
-api2sdk cli openapi.json --allow-write --out bin/shop
+abracadapi cli openapi.json --allow-write --out bin/shop
 
 export SHOP_TOKEN=...
 bin/shop items list --page 2
@@ -82,6 +86,35 @@ bin/shop completion zsh
 One file that runs by itself, on the kind of system where it was written. Nothing is compiled, so it
 is ready in under a second for most APIs. It is read-only unless you pass `--allow-write`. When the
 API answers with an error, so does the program: its exit code is not zero.
+
+## When the API changes
+
+```bash
+abracadapi diff old.json new.json     # what changed, what it breaks and the next version
+abracadapi update --from new.json     # the same, and writes everything again
+```
+
+`update` finds the SDKs, skills and programs inside the folder and repeats the command that wrote each
+one, so there are no options to remember. It puts the new document in the place of the old one and
+raises the version of the SDKs: a major one when something breaks, a minor one when there is something
+new. Files of yours next to the generated ones stay; changes inside the generated ones are lost.
+
+To have it done every day, with a pull request that says what changed:
+
+```yaml
+on:
+  schedule: [{ cron: "0 6 * * *" }]
+permissions: { contents: write, pull-requests: write }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: D10S0VSkY-OSS/abracadapi@v0.1.0
+        with: { document-url: "https://api.example.com/openapi.json" }
+```
+
+The repository has to let GitHub Actions create pull requests (Settings, Actions, General).
 
 ## Credentials
 
@@ -95,7 +128,7 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
 | OAuth 2.0, client credentials | `client_id`, `client_secret` and `scopes`. The token is asked for, kept and renewed |
 | Several | the main one is `token`, and the others have their own name. All that you give are sent |
 
-- For an API with interactive OAuth, get the token elsewhere and pass it: api2sdk opens no login page.
+- For an API with interactive OAuth, get the token elsewhere and pass it: abracadapi opens no login page.
   It does not sign requests for AWS (SigV4) either.
 - Credentials go only to the host of the API. OAuth tokens are asked for over HTTPS, or on localhost.
 - For a private certificate authority, the program and the MCP server have `--ca-cert`, and the SDKs
@@ -108,8 +141,8 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
   "mcpServers": {
     "my-api": {
       "command": "uvx",
-      "args": ["api2sdk", "mcp", "/path/to/openapi.json"],
-      "env": { "API2SDK_TOKEN": "..." }
+      "args": ["abracadapi", "mcp", "/path/to/openapi.json"],
+      "env": { "ABRACADAPI_TOKEN": "..." }
     }
   }
 }

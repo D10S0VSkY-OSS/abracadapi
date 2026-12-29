@@ -1,5 +1,5 @@
 [package]
-name = "api2sdk-typescript"
+name = "abracadapi-typescript"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,8 +10,8 @@ repository.workspace = true
 [dependencies]
 anyhow.workspace = true
 serde_json.workspace = true
-api2sdk-plan.workspace = true
-api2sdk-spec.workspace = true
+abracadapi-plan.workspace = true
+abracadapi-spec.workspace = true
 unicode-ident = "1"
 unicode-width = "0.2"
 

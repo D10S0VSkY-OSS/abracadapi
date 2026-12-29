@@ -1,6 +1,6 @@
 # {title}
 
-TypeScript client, written by [api2sdk](https://github.com/D10S0VSkY-OSS/api2sdk) from the
+TypeScript client, written by [abracadapi](https://github.com/D10S0VSkY-OSS/abracadapi) from the
 OpenAPI document. Changes made here are lost when it is written again.
 
 It has no dependencies and runs in Node 20.3 or later, Bun, Deno and browsers. Build it once with

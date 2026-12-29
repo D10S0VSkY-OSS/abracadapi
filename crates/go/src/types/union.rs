@@ -1,7 +1,7 @@
 //! Values of several types: Go has no unions, so these keep the value and give it as each
 //! of its options.
 
-use api2sdk_spec::Type;
+use abracadapi_spec::Type;
 use serde_json::Value;
 
 use super::{Kind, Place, Side, Types, Written};

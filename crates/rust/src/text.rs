@@ -1,7 +1,7 @@
 //! Text of the document inside generated code. The document is not trusted: it
 //! must not be able to close a string and go on as code.
 
-use api2sdk_spec::is_hidden;
+use abracadapi_spec::is_hidden;
 
 /// A Rust string literal.
 pub fn string(text: &str) -> String {

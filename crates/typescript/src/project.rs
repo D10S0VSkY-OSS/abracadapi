@@ -1,6 +1,6 @@
 //! What makes the output a project: `package.json`, `tsconfig.json` and `README.md`.
 
-use api2sdk_spec::Api;
+use abracadapi_spec::Api;
 use serde_json::Value;
 
 use crate::{client::Client, resource::Resource};

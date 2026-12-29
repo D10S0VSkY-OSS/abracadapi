@@ -4,8 +4,8 @@ mod taken;
 
 use std::collections::HashSet;
 
-use api2sdk_plan::{is_letter, snake};
-use api2sdk_spec::without_accents;
+use abracadapi_plan::{is_letter, snake};
+use abracadapi_spec::without_accents;
 use taken::{FILE_ENDS, INITIALISMS, LANGUAGE, OF_METHODS, STANDARD};
 
 fn has(list: &str, name: &str) -> bool {

@@ -1,6 +1,6 @@
 //! One file of operations.
 
-use api2sdk_plan::{Group, Named};
+use abracadapi_plan::{Group, Named};
 
 use crate::{
     method::Method,

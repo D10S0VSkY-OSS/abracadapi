@@ -10,7 +10,7 @@ use std::{
     rc::Rc,
 };
 
-use api2sdk_spec::{Document, Type, summary};
+use abracadapi_spec::{Document, Type, summary};
 use serde_json::Value;
 
 use crate::{

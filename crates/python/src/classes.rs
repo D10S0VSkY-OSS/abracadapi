@@ -4,8 +4,8 @@ mod write;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use api2sdk_plan::{Scope, pascal};
-use api2sdk_spec::{Document, Type, summary};
+use abracadapi_plan::{Scope, pascal};
+use abracadapi_spec::{Document, Type, summary};
 
 use crate::{names, text::literal};
 

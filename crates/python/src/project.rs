@@ -1,6 +1,6 @@
 //! What makes the output a project: `pyproject.toml` and `README.md`.
 
-use api2sdk_spec::{Api, summary};
+use abracadapi_spec::{Api, summary};
 
 use crate::{client::Client, resource::Resource, text::string};
 
@@ -42,7 +42,7 @@ fn readme(title: &str, client: &Client, resources: &[Resource]) -> String {
     let example = example.unwrap_or_else(|| "...".to_owned());
     let title = title.replace(['<', '>', '[', ']', '`', '#'], "");
     format!(
-        "# {title}\n\nPython client, written by [api2sdk](https://github.com/D10S0VSkY-OSS/api2sdk) from the \
+        "# {title}\n\nPython client, written by [abracadapi](https://github.com/D10S0VSkY-OSS/abracadapi) from the \
          OpenAPI document.\nChanges made here are lost when it is written again.\n\n```python\nfrom {package} import {class}\n\n\
          client = {class}(token=\"...\")  # or the variable {variable}\nresult = client.{example}\n```\n\n\
          Inside `async` code, the same methods with `await`:\n\n```python\nfrom {package} import Async{class}\n\n\

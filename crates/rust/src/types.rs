@@ -9,7 +9,7 @@ mod shared;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use api2sdk_spec::{Document, Type, summary};
+use abracadapi_spec::{Document, Type, summary};
 
 pub use fields::{Field, Uploads};
 pub use file::imports;

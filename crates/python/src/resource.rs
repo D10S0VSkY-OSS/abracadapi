@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use api2sdk_plan::{Named, Place, pascal};
-use api2sdk_spec::{BodyKind, Location};
+use abracadapi_plan::{Named, Place, pascal};
+use abracadapi_spec::{BodyKind, Location};
 
 use crate::{
     classes::{Classes, Side},
