@@ -41,7 +41,10 @@ fn readme(client: &Client, module: &str) -> String {
          the status, the headers and the body.\n\
          - Fields that the document does not mention are in `Extra`.\n\
          {grant}\
-         - Calls that are safe to repeat are tried again, twice by default (`{package}.WithMaxRetries`).\n\
+         - Calls that are safe to repeat are tried again, twice by default (`{package}.WithMaxRetries`).\n  \
+         A POST is safe when it carries an idempotency key: it is sent by itself if the document has one, or \
+         with\n  `{package}.WithIdempotencyHeader`.\n\
+         - The original response: `{package}.WithResponse(ctx, &response)`, with a `*http.Response`.\n\
          - A private certificate authority: `{package}.WithHTTPClient(&http.Client{{Transport: \
          &http.Transport{{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{{RootCAs: \
          pool}}}}}})`.\n"

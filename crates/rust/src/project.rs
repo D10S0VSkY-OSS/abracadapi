@@ -46,7 +46,9 @@ fn readme(client: &Client, resources: &[Resource]) -> String {
          - Lists that come in pages: `while let Some(item) = page.next().await` goes through all of them, and\n  \
          `page.items` has only the first page.\n\
          - Errors: `error.is_not_found()` and the rest, or `Error::Api(error)` with its `status` and `body`.\n\
-         - Calls that are safe to repeat are tried again, twice by default (`max_retries`).\n\
+         - Calls that are safe to repeat are tried again, twice by default (`max_retries`). A POST is safe when it\n  \
+         carries an idempotency key: it is sent by itself if the document has one, or with `idempotency_header`.\n\
+         - The original response: `let (result, head) = {package}::with_response(call).await`.\n\
          - A private CA: `.http_client({package}::reqwest::Client::builder().tls_certs_merge([certificate]))`.\n\
          - It needs Tokio. A copy of the client shares its connections.\n"
     )

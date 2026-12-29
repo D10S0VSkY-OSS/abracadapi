@@ -17,8 +17,14 @@ curl --fail --silent --show-error --location --proto '=https' --max-time 120 --r
 # shellcheck disable=SC2086
 $ABRACADAPI update "$FOLDER" --from "$scratch/document" | tee "$scratch/report"
 
-git add --update
+# The token of GitHub Actions may not change workflows, and would refuse all the rest.
+git add --update -- . ':(exclude).github/workflows'
 git add -- "$FOLDER"
+git reset --quiet -- .github/workflows
+if ! git diff --quiet -- .github/workflows; then
+  echo "::notice::The workflow that publishes has changed: run 'abracadapi update' and push it"
+  git restore .github/workflows
+fi
 if git diff --cached --quiet; then
   echo "Everything is up to date"
   exit 0

@@ -38,7 +38,8 @@ cd "$here/work"
 git switch --quiet --create main 2>/dev/null || true
 cp "$root/crates/cli/tests/data/shop.yaml" shop.yaml
 cp shop.yaml "$here/published.yaml"
-"$ABRACADAPI" build shop.yaml --out sdk >/dev/null
+"$ABRACADAPI" build shop.yaml --out sdk --publish github --repository acme/shop >/dev/null
+echo "# From another version" >>.github/workflows/publish-sdk.yml
 git add . && as_me commit --quiet --message start && git push --quiet origin main
 
 again
@@ -51,6 +52,8 @@ check grep -q "pull-request=https://github.test/pull/1" "$here/output"
 check grep -q 'Item.created_at` was removed' "$here/body"
 check test "$(git log -1 --format=%s origin/abracadapi/update)" = "Update the API clients to 2.0.0"
 check git grep -q made_at origin/abracadapi/update -- sdk shop.yaml
+# The token of an action cannot push them.
+check git diff --quiet main origin/abracadapi/update -- .github
 first=$(git -C "$here/remote" rev-parse abracadapi/update)
 
 again

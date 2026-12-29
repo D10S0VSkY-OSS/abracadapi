@@ -79,7 +79,9 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 ```
 
 - Sync and async clients, typed errors, timeouts, uploads and server-sent events.
-- Retries only where repeating is safe: GET, HEAD, PUT, DELETE, or a call refused with a 429.
+- Retries only where repeating is safe: GET, HEAD, PUT, DELETE, or a call refused with a 429. An idempotency
+  key makes any call safe. It is added alone only where the document declares the header; for the
+  rest, the client has an option, because an API that ignores the key would do the work twice.
 - Groups come from tags, or from the path when there are none; methods from `operationId`.
 - Pages follow the `Link` header. So does cursor pagination in the style of Stripe. A file to
   declare others and to rename methods is left for later.
@@ -106,6 +108,16 @@ file to learn, and a path that would show the folders of the machine is not kept
 - A type that stops accepting or starts returning something is breaking, even if some languages would
   not notice it.
 - `action.yml` runs `update` on GitHub and keeps one pull request.
+
+**Publishing.** `build --publish github` writes a workflow in the repository, and the repository and the
+licence in the package. It is only for who asks for it.
+
+- The registries trust the workflow (OIDC), so no key is stored. The job that installs and compiles is
+  not the one that may publish.
+- The version is read from `.abracadapi` and never written in the workflow: the token of an action
+  cannot change workflows, and `update` must be able to raise the version from one.
+- A Go module takes its path from the repository and the folder, with `/v2` and so on from the second
+  major version.
 
 **mcp.** Over stdio, with the official Rust SDK (`rmcp`).
 

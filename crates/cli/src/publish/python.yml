@@ -1,0 +1,24 @@
+# 1. Open https://pypi.org/manage/account/publishing/ and add a pending publisher for GitHub.
+# 2. Project: {package}. Owner and repository: {repository}. Workflow: {file}.
+#    Leave the environment empty.
+===
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uv build --out-dir dist
+      - run: uv run --isolated --no-project --with dist/*.whl python -c "import {module}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: "{folder}/dist"
+===
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uv publish --trusted-publishing always dist/*

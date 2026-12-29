@@ -21,7 +21,11 @@ The four have the same operations and behave the same way, each in the style of 
 not depend on this project: the code is yours.
 
 - Typed errors, timeouts, file uploads, server-sent events, and pages that follow each other.
-- Tries again only what is safe to repeat: GET, HEAD, PUT, DELETE, or a call refused with a 429.
+- Tries again only what is safe to repeat: GET, HEAD, PUT, DELETE, or a call refused with a 429. Also a
+  POST with an idempotency key: when the document has that header, each call gets its own key, the
+  same in every attempt. For an API that has it but does not document it, such as Stripe, there is an
+  option in the client.
+- The original response, with its status and headers, whenever you ask for it.
 - Every argument and every answer has its type. While it runs, Python (with Pydantic) and Rust (with
   serde) also check the answer, and one that does not match the document is an error that carries it.
   Go checks the types but not what is missing. TypeScript trusts the API, as `fetch` does.
@@ -115,6 +119,27 @@ jobs:
 ```
 
 The repository has to let GitHub Actions create pull requests (Settings, Actions, General).
+
+## Publishing
+
+```bash
+abracadapi build openapi.json --lang python --out sdk/python --publish github --license MIT
+```
+
+Inside a git repository, this also writes `.github/workflows/publish-sdk-python.yml`. It tests the
+package on every push, and publishes it when a new version reaches the default branch. With `update`,
+the whole way is: the API changes, a pull request arrives with the next version, you merge it, and the
+package is out.
+
+| | Goes to | Once, before the first time |
+|---|---|---|
+| Python | PyPI | Register the workflow in PyPI |
+| TypeScript | npm | Publish the first version by hand, then register the workflow |
+| Rust | crates.io | The same. It needs a licence |
+| Go | A tag in the repository | Nothing |
+
+The first lines of the workflow have the exact steps. There are no keys to keep: the registries trust the
+workflow. The licence is yours to choose, and without `--license` the package has none.
 
 ## Credentials
 

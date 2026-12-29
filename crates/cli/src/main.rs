@@ -4,6 +4,7 @@ mod app;
 mod diff;
 mod mcp;
 mod output;
+mod publish;
 mod recipe;
 mod sdk;
 mod skill;
