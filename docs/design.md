@@ -31,8 +31,7 @@ uvx abracadapi mcp openapi.json
 
 ## Not in the first version
 
-MCP over HTTP, a hosted service, OpenAPI 2.0, importing the generator as a Python module, OAuth
-login in a browser, AWS signatures (SigV4). No telemetry, ever.
+A hosted service, and importing the generator as a Python module. No telemetry, ever.
 
 ## Approaches
 
@@ -49,15 +48,15 @@ login in a browser, AWS signatures (SigV4). No telemetry, ever.
 
 ```
 crates/
-  spec/        reads OpenAPI 3.0 and 3.1 (JSON, YAML) into operations, types and credentials
+  spec/        reads OpenAPI 2.0, 3.0 and 3.1 (JSON, YAML) into operations, types and credentials
   plan/        decides the names: groups, methods, options and variables
   python/ typescript/ go/ rust/   write an SDK each
-  call/        calls an operation: arguments, credentials, OAuth and HTTP
+  call/        calls an operation: arguments, credentials, OAuth, login and HTTP
   app/         the command line program that is generated
   mcp/         serves the operations as tools
   diff/        compares two versions of an API and says what breaks
   skill/       writes a skill that teaches an agent to call the API with curl
-  cli/         the binary: `build`, `cli`, `mcp`, `skill`, `diff`, `update` and `connect`
+  cli/         the binary: `build`, `cli`, `mcp`, `skill`, `diff`, `update`, `connect`, `login`
 ```
 
 The generators share only `spec` and `plan`, and never depend on each other. `mcp` and `app` make their
@@ -65,7 +64,8 @@ calls through `call`, so credentials and errors behave the same in both.
 
 **spec.** Every definition is read once and referenced by name. Nothing is expanded or copied per
 operation: that copying is what makes large specifications slow. Recursive types are normal input.
-An unsupported construct becomes a warning and a loose type (`Any`), never a silent omission.
+An unsupported construct becomes a warning and a loose type (`Any`), never a silent omission. A document in
+2.0 is turned into 3.0 before anything reads it, so nothing else knows that 2.0 exists.
 
 **python, typescript, go, rust.** Plain, readable code with no dependency on this project. Python uses
 httpx and Pydantic; TypeScript and Go, nothing else; Rust, reqwest, serde and Tokio. The behaviour is
@@ -93,6 +93,13 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
   `client_id`, `client_secret` and `scopes`. Each option has its variable: `SHOP_TOKEN`.
 - A client sends all the credentials that it has. If two use the same header, the first one wins.
 - The OAuth token is kept until it expires. After a 401 it is asked for again, once.
+- `login` is the authorization code flow with PKCE and an answer to `127.0.0.1`, on any free port. The token
+  goes to a file that only its user can read, tied to the origin of the API: another document with the
+  same name does not get it. It is only in the program and in `mcp`. An SDK lives inside another
+  application, which has its own way to log people in, so there `token` can be a function.
+- AWS signs each request (SigV4). The service comes from the address in the document, and the region from
+  the address in use. What is sent is exactly what is signed, so the query is written again in the order of
+  the signature. The code is copied to an SDK only when its document asks for it.
 
 **app.** The program is a copy of this binary with the document at its end, so there is nothing to
 compile and no toolchain to install. The cost: about 10 MB, and it works only on the kind of system that
@@ -126,12 +133,15 @@ licence in the package. It is only for who asks for it.
 - A Go module takes its path from the repository and the folder, with `/v2` and so on from the second
   major version.
 
-**mcp.** Over stdio, with the official Rust SDK (`rmcp`).
+**mcp.** Over stdio or HTTP, with the official Rust SDK (`rmcp`).
 
 - Up to 50 operations: one tool each. Above that, three tools: `search`, `describe`, `call`.
   `--tools all|search` forces either.
 - Read-only by default: only GET and HEAD exist for the agent. `--allow-write` adds the rest.
   `--only <tag>` narrows the list.
+- Over HTTP there are no sessions, so any copy answers any call. Whoever reaches the server acts with the
+  credential of the API: without a token it only listens on this machine, and it refuses every request that
+  comes from a web page. TLS is left to a proxy.
 
 **skill.** `SKILL.md`, a list of operations to search with `grep`, and one file per area with a section
 per operation. Read-only by default, and it names the variable of the credential, never its value.

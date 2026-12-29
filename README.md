@@ -1,33 +1,66 @@
 # abracadapi
 
-Turn any OpenAPI file into an SDK for Python, TypeScript, Go or Rust, a command line program, an MCP
-server or an agent skill. One small binary written in Rust: no account, no telemetry, nothing to
-configure.
+Give it an OpenAPI file. It gives you an SDK for Python, TypeScript, Go or Rust, a command line program,
+an MCP server or an agent skill, in less than a second.
 
-```bash
-uvx abracadapi build openapi.json --out my_api                    # a Python SDK
-uvx abracadapi build openapi.json --lang typescript --out my-api  # or go, or rust
-uvx abracadapi cli openapi.json --out bin/my-api                  # a command line program
-uvx abracadapi mcp openapi.json                                   # an MCP server, running
-uvx abracadapi skill openapi.json --out skills/my-api             # a skill for agents
-uvx abracadapi update --from new.json                             # the API changed: all of it again
+One small binary written in Rust. No account, no telemetry, nothing to configure, and the code that it
+writes is yours.
+
+```console
+$ abracadapi build shop.yaml --out sdk/python
+sdk/python: 7 operations in 21 files
+
+$ abracadapi diff shop.yaml new.yaml
+Next version: **2.0.0**. The document says `1.0`.
+
+### Breaking
+
+- `items.list: page` is now required
 ```
 
-It reads OpenAPI 3.0 and 3.1, in JSON or YAML, from a file or an address. The document of an address is
-saved next to what it writes, so that `update` can compare with it.
+## Install
+
+Version 0.1.0 is not on PyPI yet. Until then it is compiled on your machine, once. It needs
+[Rust](https://rustup.rs) and [uv](https://docs.astral.sh/uv/), and takes about three minutes:
+
+```bash
+uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi
+```
+
+From 0.1.0 on there is nothing to install: `uvx abracadapi`. Linux, macOS and Windows.
+
+## What it does
+
+| You want | Command |
+|---|---|
+| An SDK | `abracadapi build openapi.json --lang python --out sdk/python` (or `typescript`, `go`, `rust`) |
+| A program for the terminal | `abracadapi cli openapi.json --out bin/shop` |
+| An MCP server | `abracadapi mcp openapi.json --name shop` |
+| A skill for agents | `abracadapi skill openapi.json --out skills/shop` |
+| The API in your coding agent | `abracadapi connect openapi.json --to claude` (or `codex`) |
+| To log in with a browser | `abracadapi login openapi.json --name shop` |
+| To know what a new version breaks | `abracadapi diff old.json new.json` |
+| Everything up to date | `abracadapi update --from new.json` |
+
+It reads OpenAPI 2.0 (Swagger), 3.0 and 3.1, in JSON or YAML, from a file or an address. The document of
+an address is saved next to what it writes, so that `update` can compare with it.
 
 ## For coding agents
 
 ```bash
-uvx abracadapi connect --to claude                 # the agent learns to use abracadapi (or codex)
-uvx abracadapi connect openapi.json --to claude    # the agent can call this API, read-only
+abracadapi connect --to claude                 # the agent learns to use abracadapi (or codex)
+abracadapi connect openapi.json --to claude    # the agent can call this API, read-only
 ```
 
 The first one writes a skill in the project: from then on, the agent generates the client instead of
 writing it by hand, and says what a new version of the API breaks before touching the code. The second
 adds the MCP server to `.mcp.json` or `.codex/config.toml`, next to those that you have. Both are files
-that a team can share, and the credentials stay in variables such as `SHOP_TOKEN`.
+that a team can share, and the credentials stay in variables such as `SHOP_TOKEN`. They call
+`uvx abracadapi`, so they work once it is on PyPI.
 
+For any other agent, the skill alone: `npx skills add D10S0VSkY-OSS/abracadapi`.
+
+- [`llms.txt`](llms.txt) has the commands and the rules in one page, to paste or to fetch.
 - `--json` gives the result of every command as JSON. Nothing asks questions.
 - Each SDK has an `AGENTS.md` that says where things are and what not to edit.
 
@@ -166,14 +199,26 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
 | Bearer or JWT | `token`. In the SDKs it can also be a function that returns a fresh one |
 | API key, in a header, the query or a cookie | `token` |
 | Basic | `token`, as `user:password` |
+| AWS signature (SigV4) | `token`, as `KEY_ID:SECRET`, or the variables of AWS: `AWS_ACCESS_KEY_ID` and the rest |
+| OAuth 2.0 or OpenID Connect, with a person | `login`, for the program and the MCP server. The SDKs take the token |
 | OAuth 2.0, client credentials | `client_id`, `client_secret` and `scopes`. The token is asked for, kept and renewed |
 | Several | the main one is `token`, and the others have their own name. All that you give are sent |
 
-- For an API with interactive OAuth, get the token elsewhere and pass it: abracadapi opens no login page.
-  It does not sign requests for AWS (SigV4) either.
 - Credentials go only to the host of the API. OAuth tokens are asked for over HTTPS, or on localhost.
 - For a private certificate authority, the program and the MCP server have `--ca-cert`, and the SDKs
   take your own HTTP client. In Node, use `NODE_EXTRA_CA_CERTS`.
+
+### Login with a browser
+
+```bash
+export SHOP_CLIENT_ID=...                      # what the API gave to your application
+abracadapi login openapi.json --name shop      # or `shop login`, in the program
+```
+
+It opens the page of the API, waits for your yes, and keeps the token in a file of your user that nobody
+else can read. `mcp --name shop` and the program `shop` use it from then on, and renew it. It is the
+authorization code flow with PKCE, and the token is only for that API. If the API accepts one address
+for the answer, choose it with `--port`: `http://127.0.0.1:PORT/callback`. `logout` forgets it.
 
 ## MCP server
 
@@ -195,6 +240,17 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
   that a large API does not fill the context of the agent.
 - Read-only: `--allow-write` adds the operations that create, change or delete.
 - `--only TAG` offers one part of the API, and `--header 'X-Tenant: a'` goes with every call.
+
+### Over HTTP
+
+```bash
+export SHOP_SERVER_TOKEN=$(openssl rand -hex 32)
+abracadapi mcp openapi.json --name shop --http 0.0.0.0:8000
+```
+
+The tools are in `/mcp`, and `/health` says whether it is alive. Without a token it only listens on your
+machine, because whoever reaches it acts with your credential. No web page can call it. It keeps no
+sessions, so there can be several copies behind a load balancer. Put a proxy with TLS in front of it.
 
 ## Skill
 
@@ -220,26 +276,31 @@ Measured on a laptop, from start to end of the command:
 
 ## Tests
 
-- **1,504 APIs**: all the documents of [APIs.guru](https://apis.guru) that are OpenAPI 3 and have
-  operations. For all of them, `ruff` and `ty` find nothing in the Python SDK, nor `gofmt` and
-  `go vet` in the Go one, nor `tsc` in the TypeScript one. Rust takes longer to compile: `clippy`
-  finds nothing in the 729 tried.
-- **Real servers**: the four SDKs, the program and the MCP server create, change and delete things in
-  Kubernetes, Keycloak, AWS Lambda (on LocalStack), Petstore and Restful Booker. Between them they
-  ask for a JWT, OAuth, an API key, a cookie or basic credentials.
+@@APIS@@- **Real servers**: the four SDKs, the program and the MCP server create, change and delete things in
+  Kubernetes, Keycloak, AWS Lambda (on LocalStack), an S3 server (RustFS), Petstore and Restful Booker. Between them they
+  ask for a JWT, OAuth, a login with a browser, an API key, a cookie, basic credentials or a signature.
+- **Signatures**: the four languages give the same as botocore, the library of AWS.
 
 ## Security
 
 - The document is not trusted. Its text cannot become code in the SDK, the skill or a request, and
   tests try it in the four languages.
-- The MCP server takes the credential from the environment, and sends it only to the host of the API.
+- The MCP server takes the credential from the environment or from the login, and sends it only to the
+  host of the API.
 - A value cannot add segments to a path.
 - References to other files or addresses are refused.
 - Descriptions reach the agent as they are. Use documents from people you trust.
 
 ## Not yet
 
-MCP over HTTP, interactive OAuth login, AWS signatures, OpenAPI 2.0 and settings to rename methods.
+- Settings to rename methods.
+- Signing a multipart body for AWS from Rust, the program or the MCP server.
+- A login with a browser from the SDKs, or for who connects to the MCP server over HTTP.
+
+## Contributing
+
+[`AGENTS.md`](AGENTS.md) says where things are and how to check a change, for people too.
+[`docs/design.md`](docs/design.md) has the reasons.
 
 ## Licence
 

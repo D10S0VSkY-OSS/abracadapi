@@ -97,8 +97,8 @@ fn a_person_logs_in_and_the_token_is_renewed() {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
     }
-    assert!(program(home, &["cli", "club.json", "--out=club"]).status().unwrap().success());
-    let club = home.join(format!("club{}", std::env::consts::EXE_SUFFIX));
+    assert!(program(home, &["cli", "club.json", "--out=bin/club"]).status().unwrap().success());
+    let club = home.join(format!("bin/club{}", std::env::consts::EXE_SUFFIX));
     let run = |words: &[&str]| of(&club, home, words).output().unwrap();
     for answer in ["[1]", "[2]"] {
         let output = run(&["people", "list"]);
