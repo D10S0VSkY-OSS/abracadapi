@@ -1,0 +1,232 @@
+/** What every operation uses to call the API. */
+
+import { ApiError, ConnectionFailed, UnexpectedReply } from "./errors.js";
+import { events } from "./events.js";
+import {
+	type Answer,
+	exchange,
+	type Failure,
+	type Fetch,
+	hide,
+	type Read,
+	reason,
+} from "./exchange.js";
+import type { Grant } from "./oauth.js";
+import { nextLink, Page } from "./pages.js";
+import { type Call, prepare, type Secret } from "./request.js";
+import { sleep, waitBefore } from "./retry.js";
+import {
+	type CallOptions,
+	type Credential,
+	grantOf,
+	type Settings,
+	variable,
+} from "./settings.js";
+import { type Dict, isObject, parse } from "./values.js";
+
+export class Connection {
+	readonly #baseUrl: string;
+	readonly #credentials: Credential[];
+	readonly #grant: Grant | undefined;
+	readonly #timeout: number;
+	readonly #maxRetries: number;
+	readonly #headers: Dict<string>;
+	readonly #fetch: Fetch;
+
+	constructor(settings: Settings) {
+		this.#baseUrl = new URL(settings.baseUrl).href.replace(/\/+$/, "");
+		this.#credentials = settings.credentials.map((one) => ({
+			...one,
+			secret: one.secret || variable(one.variable),
+		}));
+		this.#grant = this.#credentials[0]?.secret
+			? undefined
+			: grantOf(this.#baseUrl, settings.oauth);
+		this.#timeout = settings.timeout ?? 60_000;
+		this.#maxRetries = settings.maxRetries ?? 2;
+		this.#headers = settings.headers ?? {};
+		this.#fetch = settings.fetch ?? ((url, init) => fetch(url, init));
+	}
+
+	async json<T>(options: CallOptions, call: Call): Promise<T> {
+		const { value } = await this.#send(options, call, asText);
+		return parse(value) as T;
+	}
+
+	async nothing(options: CallOptions, call: Call): Promise<void> {
+		await this.#send(options, call, asBytes);
+	}
+
+	async text(options: CallOptions, call: Call): Promise<string> {
+		return (await this.#send(options, call, asText)).value;
+	}
+
+	async bytes(
+		options: CallOptions,
+		call: Call,
+	): Promise<Uint8Array<ArrayBuffer>> {
+		return (await this.#send(options, call, asBytes)).value;
+	}
+
+	async events<T>(
+		options: CallOptions,
+		call: Call,
+	): Promise<AsyncGenerator<T, void>> {
+		const headers = { ...call.headers, accept: "text/event-stream" };
+		const read = async (response: Response) =>
+			response.body ?? new Blob().stream();
+		const { value } = await this.#send(options, { ...call, headers }, read);
+		return this.#events(value, options.signal);
+	}
+
+	/** Pages that the `Link` header joins, only inside the same origin. */
+	async linked<T>(options: CallOptions, call: Call): Promise<Page<T>> {
+		const { response, url, value } = await this.#send(options, call, asText);
+		const items = listOf<T>(parse(value));
+		const link = nextLink(response.headers);
+		if (link === undefined || !URL.canParse(link, url)) {
+			return new Page(items);
+		}
+		const next = new URL(link, url);
+		return next.origin === url.origin
+			? new Page(items, () =>
+					this.linked(options, { ...call, query: {}, url: next }),
+				)
+			: new Page(items);
+	}
+
+	/** `{"data": [...], "has_more": true}`: the next page starts after the last id. */
+	async cursor<T>(
+		parameter: string,
+		options: CallOptions,
+		call: Call,
+	): Promise<Page<T>> {
+		const page = await this.json<unknown>(options, call);
+		const { data, has_more: hasMore } = isObject(page) ? page : {};
+		const items = listOf<T>(data);
+		const last: unknown = items.at(-1);
+		if (!hasMore || !isObject(last)) {
+			return new Page(items);
+		}
+		const query = {
+			...call.query,
+			ending_before: undefined,
+			[parameter]: last.id,
+		};
+		return new Page(items, () =>
+			this.cursor(parameter, options, { ...call, query }),
+		);
+	}
+
+	async #send<T>(
+		options: CallOptions,
+		call: Call,
+		read: Read<T>,
+	): Promise<Answer<T>> {
+		for (let attempt = 0; ; attempt += 1) {
+			const answer = await this.#renewing(options, call, read);
+			if (!("error" in answer)) {
+				return answer;
+			}
+			const wait = waitBefore(call.method, attempt, answer.response);
+			if (wait === undefined || attempt >= this.#maxRetries) {
+				throw answer.error;
+			}
+			await sleep(wait, options.signal);
+		}
+	}
+
+	/** The API may forget a token before the time that it said: then it is asked for
+	 * again, once. */
+	async #renewing<T>(
+		options: CallOptions,
+		call: Call,
+		read: Read<T>,
+	): Promise<Answer<T> | Failure> {
+		const secrets = await this.#secrets();
+		const answer = await this.#try(options, call, read, secrets);
+		const [first] = secrets;
+		if (answer.response?.status !== 401 || !this.#grant || !first) {
+			return answer;
+		}
+		this.#grant.forget(first.value);
+		return this.#try(options, call, read, await this.#secrets());
+	}
+
+	async #try<T>(
+		options: CallOptions,
+		call: Call,
+		read: Read<T>,
+		secrets: Secret[],
+	): Promise<Answer<T> | Failure> {
+		const headers = new Headers({ accept: "application/json, */*;q=0.5" });
+		const more = { ...this.#headers, ...options.headers };
+		for (const [name, value] of Object.entries(more)) {
+			headers.set(name, value);
+		}
+		const request = prepare(this.#baseUrl, call, headers, secrets);
+		const { timeout = this.#timeout, signal } = options;
+		const answer = await exchange(
+			this.#fetch,
+			request,
+			{ timeout, signal },
+			read,
+		);
+		if ("error" in answer && !answer.response) {
+			return {
+				error: new ConnectionFailed(hide(answer.error.message, secrets)),
+			};
+		}
+		return answer;
+	}
+
+	/** The secrets of the moment, all those that the client has. */
+	async #secrets(): Promise<Secret[]> {
+		const secrets: Secret[] = [];
+		if (this.#grant) {
+			const limits = { timeout: this.#timeout, signal: undefined };
+			const value = await this.#grant.token((request) =>
+				exchange(this.#fetch, request, limits, asText),
+			);
+			secrets.push({ place: "bearer", name: "", value });
+		}
+		for (const { place, name, secret } of this.#credentials) {
+			const value = typeof secret === "function" ? await secret() : secret;
+			if (value) {
+				secrets.push({ place, name, value });
+			}
+		}
+		return secrets;
+	}
+
+	async *#events<T>(
+		stream: ReadableStream<Uint8Array>,
+		signal: AbortSignal | undefined,
+	): AsyncGenerator<T, void> {
+		try {
+			for await (const text of events(stream)) {
+				yield parse(text) as T;
+			}
+		} catch (error) {
+			signal?.throwIfAborted();
+			throw error instanceof ApiError
+				? error
+				: new ConnectionFailed(reason(error));
+		}
+	}
+}
+
+async function asText(response: Response): Promise<string> {
+	return response.text();
+}
+
+async function asBytes(response: Response): Promise<Uint8Array<ArrayBuffer>> {
+	return new Uint8Array(await response.arrayBuffer());
+}
+
+function listOf<T>(value: unknown): T[] {
+	if (!Array.isArray(value)) {
+		throw new UnexpectedReply("the answer is not a list", value);
+	}
+	return value;
+}
