@@ -78,8 +78,8 @@ class AsyncBase(Base):
         if self._grant is None:
             return None
         async with self._lock:
-            if token := self._grant.current():
-                return "bearer", "", token
+            if kept := self._grant.current():
+                return "bearer", "", kept
             response = await self._http.post(**self._grant.request(in_body=False))
             if response.is_client_error:
                 response = await self._http.post(**self._grant.request(in_body=True))

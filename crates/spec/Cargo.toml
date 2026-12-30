@@ -12,6 +12,7 @@ repository.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 indexmap.workspace = true
+serde = "1"
 serde-saphyr = "3"
 
 [lints]

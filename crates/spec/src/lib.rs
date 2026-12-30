@@ -16,6 +16,7 @@ mod swagger;
 #[cfg(test)]
 mod tests;
 mod types;
+mod yaml;
 
 pub use api::Api;
 pub use auth::{Auth, Credential, Login, OAuth};

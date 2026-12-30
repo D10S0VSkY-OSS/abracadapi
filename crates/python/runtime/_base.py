@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import random
 from base64 import b64encode
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, ClassVar, Literal
@@ -54,7 +54,7 @@ class Base:
     """The settings of a client."""
 
     # Signs a request for a service of AWS.
-    _signer: ClassVar[Callable[[httpx.Request, str, str | None], None] | None] = None
+    _signer: ClassVar[staticmethod[[httpx.Request, str, str | None], None] | None] = None
 
     def __init__(
         self,
