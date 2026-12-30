@@ -25,8 +25,11 @@ impl Resource {
     /// `scope` has the names of the groups before this one.
     pub fn new(group: Group, scope: &mut Scope, files: &mut Scope, types: &mut Types) -> Self {
         let name = pascal(&group.name);
-        let mut places =
-            Places { output: Place::new(Side::Output, true), input: Place::new(Side::Input, true) };
+        let mut places = Places {
+            output: Place::new(Side::Output, true),
+            input: Place::new(Side::Input, true),
+            returns: None,
+        };
         let class = types.unique(&format!("{name}Resource"), &places.output);
         let mut taken = names::of_class();
         let methods: Vec<Method> = group

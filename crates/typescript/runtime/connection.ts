@@ -16,6 +16,7 @@ import { type Call, type Prepared, prepare, type Secret } from "./request.js";
 import { keyed, sleep, waitBefore } from "./retry.js";
 import {
 	type CallOptions,
+	type Check,
 	type Credential,
 	grantOf,
 	type Settings,
@@ -34,6 +35,7 @@ export class Connection {
 	readonly #idempotencyHeader: string | undefined;
 	readonly #fetch: Fetch;
 	readonly #sign: Sign | undefined;
+	readonly #check: Check | undefined;
 
 	constructor(settings: Settings) {
 		this.#baseUrl = new URL(settings.baseUrl).href.replace(/\/+$/, "");
@@ -49,12 +51,20 @@ export class Connection {
 		this.#headers = settings.headers ?? {};
 		this.#idempotencyHeader = settings.idempotencyHeader;
 		this.#sign = settings.sign;
+		this.#check = settings.check;
 		this.#fetch = settings.fetch ?? ((url, init) => fetch(url, init));
 	}
 
 	async json<T>(options: CallOptions, call: Call): Promise<T> {
 		const { value } = await this.#send(options, call, asText);
-		return parse(value) as T;
+		return this.#checked(call, parse(value)) as T;
+	}
+
+	#checked(call: Call, value: unknown): unknown {
+		if (call.returns !== undefined) {
+			this.#check?.(value, call.returns);
+		}
+		return value;
 	}
 
 	async nothing(options: CallOptions, call: Call): Promise<void> {
@@ -80,13 +90,13 @@ export class Connection {
 		const read = async (response: Response) =>
 			response.body ?? new Blob().stream();
 		const { value } = await this.#send(options, { ...call, headers }, read);
-		return this.#events(value, options.signal);
+		return this.#events(value, call, options.signal);
 	}
 
 	/** Pages that the `Link` header joins, only inside the same origin. */
 	async linked<T>(options: CallOptions, call: Call): Promise<Page<T>> {
 		const { response, url, value } = await this.#send(options, call, asText);
-		const items = listOf<T>(parse(value));
+		const items = listOf<T>(this.#checked(call, parse(value)));
 		const link = nextLink(response.headers);
 		if (link === undefined || !URL.canParse(link, url)) {
 			return new Page(items);
@@ -105,9 +115,10 @@ export class Connection {
 		options: CallOptions,
 		call: Call,
 	): Promise<Page<T>> {
-		const page = await this.json<unknown>(options, call);
+		const { value } = await this.#send(options, call, asText);
+		const page = parse(value);
 		const { data, has_more: hasMore } = isObject(page) ? page : {};
-		const items = listOf<T>(data);
+		const items = listOf<T>(this.#checked(call, data));
 		const last: unknown = items.at(-1);
 		// Without an id, the next page would be this one again.
 		if (!hasMore || !isObject(last) || last.id === undefined) {
@@ -222,11 +233,12 @@ export class Connection {
 
 	async *#events<T>(
 		stream: ReadableStream<Uint8Array>,
+		call: Call,
 		signal: AbortSignal | undefined,
 	): AsyncGenerator<T, void> {
 		try {
 			for await (const text of events(stream)) {
-				yield parse(text) as T;
+				yield this.#checked(call, parse(text)) as T;
 			}
 		} catch (error) {
 			signal?.throwIfAborted();

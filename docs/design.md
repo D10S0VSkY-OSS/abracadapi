@@ -85,6 +85,8 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 - Groups come from tags, or from the path when there are none; methods from `operationId`.
 - Pages follow the `Link` header. So does cursor pagination in the style of Stripe. A file to
   declare others is left for later.
+- `--check-answers`, only for TypeScript, writes the types of the answers as values too, and a small part of the runtime
+  compares them. No library: the SDK keeps having no dependencies, and none can clash with the one of the person.
 - `--names` gives groups and methods other names. It reads the `resources` of a `stainless.yml`, so that who comes
   from there keeps the names and there is no second format. An operation is matched by method and path.
 - `--out` must be empty or a folder this tool generated before; anything else is refused.

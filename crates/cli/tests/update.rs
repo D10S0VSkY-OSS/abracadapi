@@ -144,3 +144,17 @@ resources:
     let client = fs::read_to_string(sdk.join("client.py")).unwrap();
     assert!(client.contains("products") && client.contains("products_one"), "{client}");
 }
+
+#[test]
+fn the_check_of_the_answers_stays_after_an_update() {
+    let folder = tempfile::tempdir().unwrap();
+    let here = folder.path();
+    fs::copy(SHOP, here.join("shop.yaml")).unwrap();
+    let words = ["build", "shop.yaml", "--out", "sdk", "--check-answers", "--lang"];
+    assert!(!tool(here, &[&words[..], &["go"]].concat()).unwrap().status.success());
+    assert!(tool(here, &[&words[..], &["typescript"]].concat()).unwrap().status.success());
+    let checks = here.join("sdk/src/checks.ts");
+    fs::remove_file(&checks).unwrap();
+    assert!(tool(here, &["update"]).unwrap().status.success());
+    assert!(fs::read_to_string(checks).unwrap().contains("price: \"?number | null\""));
+}

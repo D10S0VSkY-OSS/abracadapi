@@ -47,12 +47,16 @@ export type Sign = (
 	secret: string | undefined,
 ) => Promise<Prepared>;
 
+/** Throws when a value is not of a type. */
+export type Check = (value: unknown, type: string) => void;
+
 export interface Settings {
 	baseUrl: string;
 	/** The first is the one that OAuth gives. */
 	credentials: Credential[];
 	oauth?: OAuth;
 	sign?: Sign;
+	check?: Check;
 	timeout: number | undefined;
 	maxRetries: number | undefined;
 	headers: Dict<string> | undefined;

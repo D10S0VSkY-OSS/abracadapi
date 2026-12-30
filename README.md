@@ -88,7 +88,8 @@ not depend on this project: the code is yours.
 - The original response, with its status and headers, whenever you ask for it.
 - Every argument and every answer has its type. While it runs, Python (with Pydantic) and Rust (with
   serde) also check the answer, and one that does not match the document is an error that carries it.
-  Go checks the types but not what is missing. TypeScript trusts the API, as `fetch` does.
+  Go checks the types but not what is missing. TypeScript trusts the API, as `fetch` does,
+  unless you ask for the check below.
 - `--out` has to be new, empty, or a folder that abracadapi wrote. Anything else is left alone.
 
 **Python**, with httpx and Pydantic. `AsyncMyApi` has the same methods with `await`.
@@ -113,6 +114,14 @@ const client = new MyApi({ token: "..." });
 const issue = await client.issues.create("owner", "repo", { title: "Bug" });
 
 for await (const issue of await client.issues.listForRepo("owner", "repo")) console.log(issue.title);
+```
+
+With `--check-answers`, the client also checks each answer while the program runs, and one that does not
+match the document is an `UnexpectedReply` that says which field: `[3].price is not number`. It still has no
+dependencies. New fields and new values are fine, and so is `null` in an optional field.
+
+```bash
+abracadapi build openapi.json --lang typescript --check-answers --out sdk/typescript
 ```
 
 **Go**, with the standard library only. `--package github.com/acme/myapi` gives the module path.
@@ -191,7 +200,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: D10S0VSkY-OSS/abracadapi@v0.2.0
+      - uses: D10S0VSkY-OSS/abracadapi@v0.3.0
         with: { document-url: "https://api.example.com/openapi.json" }
 ```
 

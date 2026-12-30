@@ -17,6 +17,11 @@ impl Recipe {
         self
     }
 
+    pub fn with_flag(mut self, option: &str, is_there: bool) -> Self {
+        self.push(is_there.then(|| option.to_owned()));
+        self
+    }
+
     /// A file, relative like the document. Without its place, nothing can be repeated.
     pub fn with_file(mut self, option: &str, file: Option<&Path>, out: &Path) -> Self {
         let Some(file) = file else { return self };

@@ -22,7 +22,7 @@ impl Method<'_> {
     }
 
     /// The body of the method.
-    pub(super) fn call(&self) -> String {
+    pub(super) fn call(&self, returns: Option<&str>) -> String {
         let send = match &self.reply {
             Reply::Nothing => "nothing(",
             Reply::Text => "text(",
@@ -51,6 +51,9 @@ impl Method<'_> {
         }
         if let Some(body) = &self.operation.body {
             out.push_str(&self.body(body));
+        }
+        if let Some(returns) = returns {
+            out.push_str(&property("returns", string(returns), 3));
         }
         out + "\t\t});\n"
     }
