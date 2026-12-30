@@ -54,10 +54,9 @@ struct Server {
 
 pub fn run(args: &Args) -> Result<Outcome> {
     let Some(document) = &args.document else { return teach(args.to) };
-    let document = source::local(document)?;
-    let mut api = source::read(&document)?;
+    let (document, mut api) = source::local(document)?;
     if api.base_url.is_none() && args.base_url.is_none() {
-        bail!("the document has no server address: pass --base-url");
+        bail!("the document does not say the host of the API: pass --base-url");
     }
     let hidden = api.narrow(&args.only, args.allow_write)?;
     let server = server(args, &api, inside(&document)?)?;

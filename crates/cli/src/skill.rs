@@ -25,15 +25,14 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<Outcome> {
-    let document = source::local(&args.document)?;
+    let (document, mut api) = source::local(&args.document)?;
     let old = output::old_files(&args.out)?;
     let out = absolute(&args.out)?;
     let name = out.file_name().context("--out has to end in the name of the skill")?;
     let name = name.to_string_lossy();
-    let mut api = source::read(&document)?;
     let hidden_writes = api.narrow(&args.only, args.allow_write)?;
     let base = args.base_url.clone().or_else(|| api.base_url.clone());
-    let base = base.context("the document has no server address: pass --base-url")?;
+    let base = base.context("the document does not say the host of the API: pass --base-url")?;
     let skill = Skill { name: &name, base_url: base.trim_end_matches('/'), hidden_writes };
     let files = abracadapi_skill::generate(&api, &skill)?;
     let recipe = Recipe::new("skill", &document, &args.out)

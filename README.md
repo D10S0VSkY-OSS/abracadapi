@@ -28,8 +28,8 @@ uvx abracadapi --help          # nothing to install, with uv
 uv tool install abracadapi     # to have the command `abracadapi`; also `pip install abracadapi`
 ```
 
-It is a single binary for Linux, Windows and Macs with Intel. On Macs with Apple Silicon, 0.1.0 has no
-ready-made package yet: the same commands compile it, and need [Rust](https://rustup.rs). To compile the
+It is a single binary for Linux, macOS and Windows. When a version has no ready-made package for a
+machine, the same commands compile it and need [Rust](https://rustup.rs). To compile the
 latest code, with [Rust](https://rustup.rs): `uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi`.
 
 ## What it does
@@ -46,7 +46,8 @@ latest code, with [Rust](https://rustup.rs): `uv tool install git+https://github
 | Everything up to date | `abracadapi update --from new.json` |
 
 It reads OpenAPI 2.0 (Swagger), 3.0 and 3.1, in JSON or YAML, from a file or an address. The document of
-an address is saved next to what it writes, so that `update` can compare with it.
+an address is saved next to what it writes, so that `update` can compare with it. If its server is only a
+path, such as `/api/v3`, the host is the one of the address; from a file, it asks for `--base-url`.
 
 ## For coding agents
 
@@ -165,7 +166,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: D10S0VSkY-OSS/abracadapi@v0.1.0
+      - uses: D10S0VSkY-OSS/abracadapi@v0.1.1
         with: { document-url: "https://api.example.com/openapi.json" }
 ```
 

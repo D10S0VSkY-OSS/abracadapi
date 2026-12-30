@@ -100,3 +100,36 @@ fn a_document_at_an_address_is_saved_and_the_result_is_json() {
     assert_eq!((&updated["breaking"], &updated["next_version"]), (&json!(true), &json!("2.0.0")));
     assert!(updated["written"][0]["path"].as_str().unwrap().ends_with("sdk"));
 }
+
+#[test]
+fn a_server_without_a_host_is_where_the_document_is() {
+    let paths = json!({ "/pets": { "get": { "responses": { "200": { "description": "" } } } } });
+    let info = json!({ "title": "Pets", "version": "1" });
+    let servers = json!([{ "url": "/api/{v}", "variables": { "v": { "default": "v3" } } }]);
+    let new = json!({ "openapi": "3.0.4", "info": info, "servers": servers, "paths": paths });
+    let old = json!({ "swagger": "2.0", "info": info, "basePath": "/api/v3", "paths": paths });
+    for document in [new, old].map(|one| one.to_string()) {
+        let folder = tempfile::tempdir().unwrap();
+        let here = folder.path();
+        // The host is the one that gives the document, after going from one to another.
+        let (host, _requests) = shop(vec![Reply::ok(&document)]);
+        let head = format!("302 Found\r\nlocation: {host}/x/openapi.json");
+        let (first, _requests) = shop(vec![Reply::new(&head, "")]);
+        let done = tool(here, &["skill", &first, "--out", "pets"]).unwrap();
+        assert!(done.status.success(), "{done:?}");
+        let skill = fs::read_to_string(here.join("pets/SKILL.md")).unwrap();
+        assert!(skill.contains(&format!("{host}/api/v3")), "{skill}");
+        // The copy knows it too, and it serves for the next time.
+        let next = ["connect", "openapi.json", "--to", "claude"];
+        assert!(tool(here, &next).unwrap().status.success());
+
+        fs::write(here.join("file.json"), &document).unwrap();
+        for (command, option) in
+            [("skill", "--out=x"), ("mcp", "--name=x"), ("connect", "--to=claude")]
+        {
+            let done = tool(here, &[command, "file.json", option]).unwrap();
+            let said = String::from_utf8_lossy(&done.stderr);
+            assert!(!done.status.success() && said.contains("pass --base-url"), "{said}");
+        }
+    }
+}

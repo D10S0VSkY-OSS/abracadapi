@@ -26,8 +26,7 @@ pub struct Args {
 }
 
 pub fn run(args: Args) -> Result<Outcome> {
-    let document = source::local(&args.document)?;
-    let mut api = source::read(&document)?;
+    let (document, mut api) = source::local(&args.document)?;
     let mut out = args.out;
     let name = out.file_stem().context("--out has to end in the name of the program")?;
     let name = name.to_string_lossy().into_owned();

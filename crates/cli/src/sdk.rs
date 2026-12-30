@@ -39,11 +39,10 @@ pub enum Language {
 }
 
 pub fn run(args: &Args) -> Result<Outcome> {
-    let document = source::local(&args.document)?;
+    let (document, mut api) = source::local(&args.document)?;
     let old = output::old_files(&args.out)?;
     let home = args.publish.home(&args.out)?;
     let license = args.publish.license.as_deref();
-    let mut api = source::read(&document)?;
     if api.operations.is_empty() {
         bail!("the document has no operations");
     }

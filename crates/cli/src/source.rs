@@ -2,54 +2,82 @@
 
 use std::{
     fs,
-    io::Read,
     path::{Path, PathBuf},
 };
 
 use abracadapi_spec::{Api, Document};
 use anyhow::{Context, Result, bail};
+use serde_json::Value;
 
 fn address(path: &Path) -> Option<&str> {
     path.to_str().filter(|text| text.starts_with("https://") || text.starts_with("http://"))
 }
 
-pub fn text(path: &Path) -> Result<String> {
+/// The text of a document, and what it says.
+pub fn load(path: &Path) -> Result<(String, Document)> {
+    let parse = |text: &str| {
+        Document::parse(text).with_context(|| format!("cannot use {}", path.display()))
+    };
     if let Some(url) = address(path) {
-        return abracadapi_call::download(url).with_context(|| format!("cannot read {url}"));
+        let downloaded = abracadapi_call::download(url);
+        let (text, host) = downloaded.with_context(|| format!("cannot read {url}"))?;
+        let document = parse(&text)?;
+        return with_host(text, document, &host);
     }
-    if path.as_os_str() == "-" {
-        let mut text = String::new();
-        std::io::stdin().read_to_string(&mut text)?;
-        return Ok(text);
-    }
-    fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))
+    let text = if path.as_os_str() == "-" {
+        std::io::read_to_string(std::io::stdin())?
+    } else {
+        fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?
+    };
+    let document = parse(&text)?;
+    Ok((text, document))
 }
 
-pub fn parse(text: &str, path: &Path) -> Result<Api> {
-    let document = Document::parse(text);
-    Api::new(document.with_context(|| format!("cannot use {}", path.display()))?)
+/// OpenAPI lets a server be only a path, such as `/api/v3`: its host is the one of the document.
+/// shortcut: a YAML document that changes is saved as JSON, which YAML reads too, without its
+/// comments; edit the text when somebody misses them.
+fn with_host(text: String, document: Document, host: &str) -> Result<(String, Document)> {
+    // `//a.test` already has a host.
+    let is_path = |url: &str| url.starts_with('/') && !url.starts_with("//");
+    let servers = document.root().get("servers").and_then(Value::as_array).into_iter().flatten();
+    let mut urls = servers.filter_map(|server| server.get("url")?.as_str());
+    if !urls.any(is_path) {
+        return Ok((text, document));
+    }
+    let mut root = document.root().clone();
+    let servers = root.get_mut("servers").and_then(Value::as_array_mut).into_iter().flatten();
+    for url in servers.filter_map(|server| server.get_mut("url")) {
+        if let Some(path) = url.as_str().filter(|url| is_path(url)) {
+            *url = format!("{host}{path}").into();
+        }
+    }
+    Ok((format!("{root:#}\n"), Document::from_value(root)?))
 }
 
 /// Reads the document and says on standard error what had to be left out.
 pub fn read(path: &Path) -> Result<Api> {
-    let api = parse(&text(path)?, path)?;
+    warned(load(path)?.1)
+}
+
+fn warned(document: Document) -> Result<Api> {
+    let api = Api::new(document)?;
     api.warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
     Ok(api)
 }
 
-/// The document as a file: the one of an address is saved in this folder, because `update` has
-/// to know what the API was like.
-pub fn local(path: &Path) -> Result<PathBuf> {
-    let Some(url) = address(path) else { return Ok(path.to_owned()) };
-    let text = text(path)?;
-    parse(&text, path)?;
+/// The document and its file: the one of an address is saved in this folder, because `update`
+/// has to know what the API was like.
+pub fn local(path: &Path) -> Result<(PathBuf, Api)> {
+    let (text, document) = load(path)?;
+    let api = warned(document)?;
+    let Some(url) = address(path) else { return Ok((path.to_owned(), api)) };
     let file = PathBuf::from(file_name(url, &text));
     if file.exists() && fs::read_to_string(&file)? != text {
         bail!("{} is here and is different: use `update --from {url}`", file.display());
     }
     fs::write(&file, text).with_context(|| format!("cannot write {}", file.display()))?;
     eprintln!("The document is now in {}", file.display());
-    Ok(file)
+    Ok((file, api))
 }
 
 /// The end of the address when it is a plain name of a file, or `openapi.json`.

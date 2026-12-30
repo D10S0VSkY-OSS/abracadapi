@@ -121,7 +121,8 @@ file to learn, and a path that would show the folders of the machine is not kept
 - `connect` without a document writes the skill of this program; with one, it adds the MCP server to the
   settings of the project. It keeps what the person has there, and pins the version of abracadapi.
 - `--json` is one object per command. `diff` and `update` say `breaking`, `next_version` and `changes`.
-- A document at an address is saved by the commands that write, because `update` needs the old one.
+- A document at an address is saved by the commands that write, because `update` needs the old one. A
+  server that is only a path gets the host that gave the document, after redirects, also in the copy.
 
 **Publishing.** `build --publish github` writes a workflow in the repository, and the repository and the
 licence in the package. It is only for who asks for it.
