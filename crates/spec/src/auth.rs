@@ -44,6 +44,16 @@ pub enum Login {
     Discover(String),
 }
 
+impl Login {
+    /// The page, the server of tokens and the document with both. What is not there is empty.
+    pub fn places(&self) -> [&str; 3] {
+        match self {
+            Self::Pages { authorization_url, token_url, .. } => [authorization_url, token_url, ""],
+            Self::Discover(url) => ["", "", url],
+        }
+    }
+}
+
 /// One credential per place, the most asked for first, and a bearer token when the
 /// document mentions none: many public documents leave it out.
 pub(crate) fn credentials(doc: &Document, operations: &[Operation]) -> Vec<Credential> {

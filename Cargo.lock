@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "abracadapi"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-app",
  "abracadapi-call",
@@ -26,7 +26,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-app"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-call",
  "abracadapi-plan",
@@ -41,13 +41,14 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-call"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",
  "anyhow",
  "aws-lc-rs",
  "base64 0.22.1",
+ "http",
  "reqwest",
  "serde_json",
  "tempfile",
@@ -56,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-diff"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",
@@ -65,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-go"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",
@@ -75,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-mcp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-call",
  "abracadapi-spec",
@@ -90,7 +91,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-plan"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-spec",
  "serde_json",
@@ -98,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-python"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",
@@ -108,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-rust"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",
@@ -118,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-skill"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",
@@ -128,7 +129,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-spec"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "indexmap",
@@ -139,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "abracadapi-typescript"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "abracadapi-plan",
  "abracadapi-spec",

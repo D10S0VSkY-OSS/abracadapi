@@ -32,8 +32,16 @@ const ERRORS: [&str; 11] = [
     "UnexpectedReply",
 ];
 /// The other names in the files of the client.
-const OTHERS: [&str; 7] =
-    ["Page", "AsyncPage", "SyncBase", "AsyncBase", "Credential", "Mapping", "OMIT"];
+const OTHERS: [&str; 8] = [
+    "BrowserSession",
+    "Page",
+    "AsyncPage",
+    "SyncBase",
+    "AsyncBase",
+    "Credential",
+    "Mapping",
+    "OMIT",
+];
 
 impl<'a> Client<'a> {
     pub fn new(api: &'a Api, package: &str, resources: &'a [Resource]) -> Self {
@@ -52,11 +60,7 @@ impl<'a> Client<'a> {
     }
 
     pub fn write(&self) -> String {
-        let one = |r: &Resource| {
-            let mut names = [format!("Async{}", r.class), r.class.clone()];
-            names.sort_by_key(|name| name.to_lowercase());
-            import(4, &format!(".resources.{}", r.attribute), &names)
-        };
+        let one = |one: &Resource| one.import(4, ".resources");
         let mut types: Vec<String> = self.resources.iter().map(one).collect();
         types.sort();
         let types = types.concat();
@@ -138,12 +142,7 @@ impl<'a> Client<'a> {
              self._start(http_client or {http}(timeout=timeout), token)\n",
         ));
         for resource in self.resources {
-            let class = format!("{prefix}{}", resource.class);
-            out.push_str(&format!(
-                "\n    @cached_property\n    def {0}(self) -> {class}:\n{1}\n        return {class}(self)\n",
-                resource.attribute,
-                import(8, &format!(".resources.{}", resource.attribute), std::slice::from_ref(&class))
-            ));
+            out.push_str(&resource.property(prefix, ".resources", "self"));
         }
         out
     }
@@ -182,18 +181,25 @@ impl<'a> Client<'a> {
             "Page".into(),
         ];
         all.extend(ERRORS.map(str::to_owned));
+        let browser = if self.api.login.is_some() {
+            all.push("BrowserSession".to_owned());
+            "from ._browser import BrowserSession, browser_login\n"
+        } else {
+            ""
+        };
         // Constants go before classes, as ruff sorts them.
         let is_constant = |name: &str| name.len() > 1 && !name.contains(|c: char| c.is_lowercase());
         all.sort_by_key(|name| (!is_constant(name), name.clone()));
         let mut clients = [format!("Async{class}"), class.clone()];
         clients.sort_by_key(|name| (!is_constant(name), name.to_lowercase()));
         let clients = import(0, ".client", &clients);
+        all.extend((!browser.is_empty()).then(|| "browser_login".to_owned()));
         all.push("record_responses".to_owned());
         let quoted: String = all.iter().map(|name| format!("    \"{name}\",\n")).collect();
         let names: String = ERRORS.iter().map(|name| format!("    {name},\n")).collect();
         let title = summary(&self.api.title, 90);
         format!(
-            "{}\nfrom ._errors import (\n{names})\nfrom ._pages import AsyncPage, Page\nfrom ._responses import record_responses\nfrom ._values import OMIT\n\
+            "{}\n{browser}from ._errors import (\n{names})\nfrom ._pages import AsyncPage, Page\nfrom ._responses import record_responses\nfrom ._values import OMIT\n\
              {clients}\n__all__ = [\n{quoted}]\n",
             docstring(&[if title.is_empty() { class.clone() } else { title }], 0)
         )

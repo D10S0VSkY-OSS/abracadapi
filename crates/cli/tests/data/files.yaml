@@ -35,3 +35,14 @@ paths:
       operationId: readFile
       tags: [files]
       responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } } }
+  /{box}/photos:
+    parameters: [{ $ref: "#/components/parameters/box" }]
+    post:
+      operationId: sendPhoto
+      tags: [photos]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, note: { type: string } } }
+      responses: { "200": { description: ok } }

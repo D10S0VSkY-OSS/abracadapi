@@ -30,15 +30,16 @@ pub fn generate(api: &Api, module: &str) -> BTreeMap<PathBuf, String> {
     let word = names::last_word(module);
     let package = names::package(&word);
     let mut types = Types::new(&api.document);
-    let (mut fields, mut names) = (Scope::default(), Scope::new(&runtime::files()));
-    let (mut files, mut services) = (BTreeMap::new(), Vec::new());
+    let mut fields = Scope::default();
+    let names = Scope::new(&runtime::files());
+    let mut writer =
+        service::Writer { package: &package, types: &mut types, names, files: BTreeMap::new() };
+    let mut services = Vec::new();
     for group in groups(&api.operations) {
-        let name = names.file(&group.name);
-        let field = fields.unique(&exported(&group.name));
-        let (service, code) = service::write(group, field, &package, &mut types);
-        files.insert(format!("{name}.go"), text::file(&package, &code));
-        services.push(service);
+        let name = fields.unique(&exported(&group.name));
+        services.push(writer.write(group, name.clone(), &name));
     }
+    let mut files = writer.files;
     let (output, input): (Vec<_>, Vec<_>) =
         types.finish().into_iter().partition(|one| one.side == Side::Output);
     for (name, all) in [("types", output), ("params", input)] {
@@ -50,6 +51,9 @@ pub fn generate(api: &Api, module: &str) -> BTreeMap<PathBuf, String> {
     types.files.extend(api.oauth.as_ref().map(|_| "oauth.go"));
     let is_signed = api.credentials.iter().any(|one| matches!(one.auth, Auth::Aws(_)));
     types.files.extend(is_signed.then_some("aws.go"));
+    if api.login.is_some() {
+        types.files.extend(["browser_login.go", "login_callback.go"]);
+    }
     files.extend(runtime::write(&package, &types.files));
     // A single word is the name of the folder too, as Go people expect.
     let module = if module.contains('/') { module } else { &package };

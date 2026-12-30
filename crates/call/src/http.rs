@@ -208,7 +208,8 @@ impl Target {
             _ => None,
         });
         if let Some((service, secret)) = keys {
-            aws::sign(&mut built, service, Some(secret), SystemTime::now()).map_err(Error::msg)?;
+            let signed = aws::sign(&mut built, service, Some(secret), SystemTime::now()).await;
+            signed.map_err(Error::msg)?;
         }
         self.client.execute(built).await.map_err(|error| error.without_url().into())
     }

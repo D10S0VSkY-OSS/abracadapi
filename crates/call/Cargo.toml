@@ -15,9 +15,13 @@ abracadapi-plan.workspace = true
 abracadapi-spec.workspace = true
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.22"
+http = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset", "system-proxy", "multipart", "gzip", "form", "json"] }
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros"] }
 
 [lints]
 workspace = true

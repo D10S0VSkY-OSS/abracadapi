@@ -4,9 +4,9 @@ use abracadapi_plan::{NamedCredential, camel, credentials, variable};
 use abracadapi_spec::{Api, Auth, summary};
 
 use crate::{
-    layout::{Doc, fit, property, render, text},
-    names,
-    resource::Resource,
+    layout::{Doc, property, render, text},
+    login, names,
+    resource::{Resource, import_all},
     text::{comment, string},
 };
 
@@ -43,19 +43,9 @@ impl<'a> Client<'a> {
     }
 
     pub fn write(&self, resources: &[Resource], is_checked: bool) -> String {
-        let mut resources: Vec<&Resource> = resources.iter().collect();
-        let fields: String = resources
-            .iter()
-            .map(|one| format!("\treadonly {}: {};\n", one.attribute, one.class))
-            .collect();
-        let starts: String = resources.iter().map(|one| start(one)).collect();
-        resources.sort_by(|one, other| one.file.cmp(&other.file));
-        let imports: String = resources
-            .iter()
-            .map(|one| {
-                format!("import {{ {} }} from \"./resources/{}.js\";\n", one.class, one.file)
-            })
-            .collect();
+        let fields: String = resources.iter().map(Resource::field).collect();
+        let starts: String = resources.iter().map(Resource::start).collect();
+        let imports = import_all(resources, "./resources");
         let sign = "import { sign } from \"./runtime/aws.js\";\n";
         let sign = if self.is_signed() { sign } else { "" };
         let (first, check) = match is_checked {
@@ -88,6 +78,13 @@ impl<'a> Client<'a> {
     /// Whether each request is signed for AWS.
     pub fn is_signed(&self) -> bool {
         self.credentials.iter().any(|(_, one)| matches!(one.auth, Auth::Aws(_)))
+    }
+
+    /// The files of the login with a browser, if the API has one.
+    pub fn login(&self) -> Vec<(String, String)> {
+        let base = address(self.api).unwrap_or_default();
+        let login = self.api.login.as_ref();
+        login.map(|how| login::files(how, &self.prefix, base)).unwrap_or_default()
     }
 
     fn constants(&self) -> String {
@@ -193,7 +190,8 @@ impl<'a> Client<'a> {
 
     pub fn index(&self, resources: &[Resource], has_inputs: bool, has_models: bool) -> String {
         let class = &self.class;
-        let mut files: Vec<&str> = resources.iter().map(|one| one.file.as_str()).collect();
+        let mut files: Vec<&str> =
+            resources.iter().flat_map(Resource::all).map(|one| one.file.as_str()).collect();
         files.sort_unstable();
         let files: String = files
             .iter()
@@ -229,20 +227,6 @@ fn address(api: &Api) -> Option<&str> {
     let url = api.base_url.as_deref()?;
     let is_complete = ["https://", "http://"].iter().any(|start| url.starts_with(start));
     is_complete.then_some(url)
-}
-
-fn start(one: &Resource) -> String {
-    let field = format!("this.{} =", one.attribute);
-    let new = format!("new {}(", one.class);
-    let argument = Doc::Indent(vec![Doc::Soft, text("client"), Doc::IfBroken(",")]);
-    let end = [Doc::Group(vec![argument, Doc::Soft]), text(");")];
-    let together = [vec![text(format!("{field} {new}"))], end.to_vec()].concat();
-    // The class goes to the next line only when even its name does not fit.
-    if fit(&together, 2) || fit(together.get(..1).unwrap_or_default(), 2) {
-        return render(&together, 2) + "\n";
-    }
-    let start = render(&[text(field)], 2);
-    format!("{start}\n{}\n", render(&[vec![text(new)], end.to_vec()].concat(), 3))
 }
 
 /// Where a credential goes and the name that it has there.

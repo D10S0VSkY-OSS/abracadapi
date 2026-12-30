@@ -34,7 +34,7 @@ pub use form::{File, Form};
 pub use page::Page;
 pub use reqwest::Method;
 pub use response::{Head, with_response};
-pub use settings::{Place, Settings, Signer, from_env};
+pub use settings::{Place, Settings, Signed, Signer, from_env};
 pub use values::{Style, agrees, segment};
 
 use oauth::Tokens;

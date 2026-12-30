@@ -17,7 +17,7 @@ impl Http {
         is_stream: bool,
     ) -> Result<Answer> {
         let mut request = self.request(call, fresh)?.build()?;
-        self.sign_aws(&mut request, fresh)?;
+        self.sign_aws(&mut request, fresh).await?;
         let response = self.0.client.execute(request).await?;
         Ok(Answer::read(response, is_stream).await?)
     }
@@ -40,7 +40,7 @@ impl Http {
         fill(request.headers(headers), &call.body)
     }
 
-    fn sign_aws(&self, request: &mut Request, fresh: Option<&(Place, String)>) -> Result<()> {
+    async fn sign_aws(&self, request: &mut Request, fresh: Option<&(Place, String)>) -> Result<()> {
         let Some(signer) = self.0.signer else {
             return Ok(());
         };
@@ -49,7 +49,7 @@ impl Http {
         let fresh = fresh.map(|(place, secret)| (*place, Some(secret.as_str())));
         for (place, secret) in fresh.into_iter().chain(own) {
             if let Place::Aws(service) = place {
-                let signed = signer(request, service, secret, SystemTime::now());
+                let signed = signer(request, service, secret, SystemTime::now()).await;
                 return signed.map_err(|reason| Error::Invalid(reason.to_owned()));
             }
         }

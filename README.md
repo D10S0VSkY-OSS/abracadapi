@@ -157,9 +157,13 @@ resources:
   customers:
     methods:
       find: get /v1/customers/{id}      # client.customers.find(...)
+    subresources:
+      cards:
+        methods:
+          list: get /v1/customers/{id}/cards    # client.customers.cards.list(...)
 ```
 
-Only `resources`, with its `methods` and `subresources`, is read. What is not in the file keeps its
+Only `resources`, with its `methods` and `subresources`, is read, at any depth. What is not in the file keeps its
 automatic name, and `update` remembers the file.
 
 ## Command line program
@@ -200,7 +204,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: D10S0VSkY-OSS/abracadapi@v0.3.0
+      - uses: D10S0VSkY-OSS/abracadapi@v0.4.0
         with: { document-url: "https://api.example.com/openapi.json" }
 ```
 
@@ -237,7 +241,7 @@ The document decides the options. Each one has its variable, such as `SHOP_TOKEN
 | API key, in a header, the query or a cookie | `token` |
 | Basic | `token`, as `user:password` |
 | AWS signature (SigV4) | `token`, as `KEY_ID:SECRET`, or the variables of AWS: `AWS_ACCESS_KEY_ID` and the rest |
-| OAuth 2.0 or OpenID Connect, with a person | `login`, for the program and the MCP server. The SDKs take the token |
+| OAuth 2.0 or OpenID Connect, with a person | `login`, for the program and the MCP server, and `browser_login` in the SDKs |
 | OAuth 2.0, client credentials | `client_id`, `client_secret` and `scopes`. The token is asked for, kept and renewed |
 | Several | the main one is `token`, and the others have their own name. All that you give are sent |
 
@@ -256,6 +260,21 @@ It opens the page of the API, waits for your yes, and keeps the token in a file 
 else can read. `mcp --name shop` and the program `shop` use it from then on, and renew it. It is the
 authorization code flow with PKCE, and the token is only for that API. If the API accepts one address
 for the answer, choose it with `--port`: `http://127.0.0.1:PORT/callback`. `logout` forgets it.
+
+The SDKs do it too, for a program that runs on the machine of the person. They keep the token in memory
+and renew it, and never write it anywhere: the refresh token is yours to keep, or not.
+
+```python
+session = my_api.browser_login("client id", scopes="read")   # opens the page and waits
+client = MyApi(token=session)
+session.refresh_token                                        # the next time, no browser
+```
+
+| | |
+|---|---|
+| TypeScript | `import { browserLogin } from "my-api/login"`, and `new MyApi({ token: session.token })` |
+| Go | `myapi.BrowserLogin{ClientID: "..."}.Ask(ctx)`, and `myapi.WithTokenFunc(session.Token)` |
+| Rust | `MyApi::browser_login().client_id("...").ask().await?`, and `.token_from(session.source())` |
 
 ## MCP server
 
@@ -341,9 +360,8 @@ Measured on a laptop, from start to end of the command:
 
 ## Not yet
 
-- Groups inside groups: `chat.completions` of a `stainless.yml` is `chat_completions`.
-- Signing a multipart body for AWS from Rust, the program or the MCP server.
-- A login with a browser from the SDKs, or for who connects to the MCP server over HTTP.
+- A login with a browser for who connects to the MCP server over HTTP.
+- A session of `browser_login` that the API ends before its time is not renewed by itself: the call is a 401.
 
 ## Contributing
 

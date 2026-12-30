@@ -18,6 +18,11 @@ fn agents(client: &Client) -> String {
     guide(find, "`go vet ./...`", &variable(client.word, "token"))
 }
 
+const LOGIN: &str = "\
+- A person can log in with their browser, in a program that runs on their machine:\n  \
+`session, err := {package}.BrowserLogin{ClientID: \"...\"}.Ask(ctx)`, and then \
+`{package}.WithTokenFunc(session.Token)`.\n  Keep `session.RefreshToken()` to do it only once.\n";
+
 fn readme(client: &Client, module: &str) -> String {
     let package = client.package;
     let variable = variable(client.word, "token");
@@ -35,6 +40,7 @@ fn readme(client: &Client, module: &str) -> String {
         ),
         None => String::new(),
     };
+    let login = if client.api.login.is_some() { LOGIN } else { "" }.replace("{package}", package);
     format!(
         "# {title}\n\nGo client, written by [abracadapi](https://github.com/D10S0VSkY-OSS/abracadapi) \
          from the OpenAPI document.\nChanges made here are lost when it is written again.\n\n\
@@ -47,7 +53,7 @@ fn readme(client: &Client, module: &str) -> String {
          - Errors: `errors.Is(err, {package}.ErrNotFound)` and the rest. An `*{package}.APIError` has \
          the status, the headers and the body.\n\
          - Fields that the document does not mention are in `Extra`.\n\
-         {grant}\
+         {grant}{login}\
          - Calls that are safe to repeat are tried again, twice by default (`{package}.WithMaxRetries`).\n  \
          A POST is safe when it carries an idempotency key: it is sent by itself if the document has one, or \
          with\n  `{package}.WithIdempotencyHeader`.\n\

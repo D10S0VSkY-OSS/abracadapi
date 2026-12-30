@@ -16,6 +16,7 @@ pub fn imports(used: &BTreeSet<&'static str>, side: Side) -> String {
     }
     for (module, names) in [
         ("collections.abc", &["AsyncIterator", "Iterator", "Mapping", "Sequence"][..]),
+        ("functools", &["cached_property"]),
         ("typing", &["TYPE_CHECKING", "Any", "Literal", "NotRequired", "TypedDict"][..]),
     ] {
         let names = pick(names);

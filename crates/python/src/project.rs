@@ -24,7 +24,7 @@ pub fn files(
     );
     vec![
         ("pyproject.toml".to_owned(), project),
-        ("README.md".to_owned(), readme(&title, client, resources)),
+        ("README.md".to_owned(), readme(api, &title, client, resources)),
         ("AGENTS.md".to_owned(), agents(client)),
     ]
 }
@@ -39,6 +39,11 @@ fn agents(client: &Client) -> String {
     guide(&find, "`ty check` or `mypy`", &client.variable)
 }
 
+const LOGIN: &str = "\
+- A person can log in with their browser, in a program that runs on their machine:\n  \
+`session = {package}.browser_login(\"the client id\")`, and then `{class}(token=session)`. Keep\n  \
+`session.refresh_token` to do it only once.\n";
+
 /// The version of the API when Python accepts it as a version.
 fn version(text: &str) -> &str {
     let is_number = |part: &str| {
@@ -47,12 +52,13 @@ fn version(text: &str) -> &str {
     if text.split('.').all(is_number) { text } else { "0.1.0" }
 }
 
-fn readme(title: &str, client: &Client, resources: &[Resource]) -> String {
+fn readme(api: &Api, title: &str, client: &Client, resources: &[Resource]) -> String {
     let Client { class, package, variable, .. } = client;
-    let example =
-        resources.iter().find_map(|r| Some(format!("{}.{}()", r.attribute, r.example.as_ref()?)));
+    let example = resources.iter().find_map(|one| one.example.clone());
     let example = example.unwrap_or_else(|| "...".to_owned());
     let title = title.replace(['<', '>', '[', ']', '`', '#'], "");
+    let login = if api.login.is_some() { LOGIN } else { "" };
+    let login = login.replace("{package}", package).replace("{class}", class);
     format!(
         "# {title}\n\nPython client, written by [abracadapi](https://github.com/D10S0VSkY-OSS/abracadapi) from the \
          OpenAPI document.\nChanges made here are lost when it is written again.\n\n```python\nfrom {package} import {class}\n\n\
@@ -63,6 +69,6 @@ fn readme(title: &str, client: &Client, resources: &[Resource]) -> String {
          - Errors: `NotFound`, `TooManyRequests` and the rest are `{package}.ApiError`.\n\
          - Calls that are safe to repeat are tried again, twice by default (`max_retries`). A POST is safe when it\n  \
          carries an idempotency key: it is sent by itself if the document has one, or with `idempotency_header`.\n\
-         - The original responses: `with record_responses() as responses:`, from the same package.\n"
+         - The original responses: `with record_responses() as responses:`, from the same package.\n{login}"
     )
 }

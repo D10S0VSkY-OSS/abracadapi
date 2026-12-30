@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use abracadapi_plan::{Argument, Method, Named, Place, Reply, credentials, groups};
+use abracadapi_plan::{Argument, Group, Method, Named, Place, Reply, credentials, groups};
 use abracadapi_spec::{Api, Type};
 
 use crate::{Change, Level, code, types::Types, types::Way};
@@ -37,13 +37,24 @@ pub fn compare(old: &Api, new: &Api) -> Vec<Change> {
 /// By method and path.
 fn entries(api: &Api) -> HashMap<String, Entry<'_>> {
     let mut all = HashMap::new();
-    for group in groups(&api.operations) {
+    add_entries(api, "", groups(&api.operations), &mut all);
+    all
+}
+
+fn add_entries<'a>(
+    api: &'a Api,
+    above: &str,
+    groups: Vec<Group<'a>>,
+    all: &mut HashMap<String, Entry<'a>>,
+) {
+    for group in groups {
+        let place = format!("{above}{}.", group.label);
         for Named { name, operation } in group.methods {
             let method = Method::new(&api.document, Named { name: name.clone(), operation });
-            all.insert(operation.key(), Entry { name: format!("{}.{name}", group.name), method });
+            all.insert(operation.key(), Entry { name: format!("{place}{name}"), method });
         }
+        add_entries(api, &place, group.groups, all);
     }
-    all
 }
 
 fn of_the_whole(old: &Api, new: &Api, changes: &mut Vec<Change>) {

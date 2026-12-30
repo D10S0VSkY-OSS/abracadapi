@@ -6,12 +6,12 @@ Run it with `uvx abracadapi`, or install it with `uv tool install abracadapi` or
 
 ## Commands
 
-- `abracadapi build DOCUMENT --lang python --out sdk/python`: an SDK. Also `typescript`, `go` and `rust`. Read its `AGENTS.md` before using it. `--names stainless.yml` keeps the method names of a Stainless configuration, or gives your own. `--check-answers` makes the TypeScript one check each answer while the program runs.
+- `abracadapi build DOCUMENT --lang python --out sdk/python`: an SDK. Also `typescript`, `go` and `rust`. Read its `AGENTS.md` before using it. `--names stainless.yml` keeps the method names of a Stainless configuration, or gives your own, with groups inside groups. `--check-answers` makes the TypeScript one check each answer while the program runs.
 - `abracadapi cli DOCUMENT --out bin/shop`: a program for the terminal. `bin/shop --help` lists what it does.
 - `abracadapi mcp DOCUMENT --name shop`: an MCP server over standard input and output. `--http 127.0.0.1:8000` serves it over HTTP, in `/mcp`.
 - `abracadapi connect DOCUMENT --to claude`: adds that server to the project. Also `codex`. Without DOCUMENT, it adds the skill of abracadapi.
 - `abracadapi skill DOCUMENT --out skills/shop`: a skill that calls the API with curl.
-- `abracadapi login DOCUMENT --name shop`: gets the token of a person with a browser, for `mcp` and the program. A person has to say yes.
+- `abracadapi login DOCUMENT --name shop`: gets the token of a person with a browser, for `mcp` and the program. A person has to say yes. The SDKs have `browser_login` for the same.
 - `abracadapi --json diff OLD NEW`: what changed, what it breaks and the next version.
 - `abracadapi --json update --from NEW`: writes again all that abracadapi wrote here, with the same options.
 

@@ -69,7 +69,7 @@ pub fn package(text: &str) -> String {
 /// The groups of a client, which has functions of its own and a file for each. Windows
 /// has no files with some of these names.
 pub fn of_client() -> Scope {
-    let own = ["builder", "http", "new", "resources"];
+    let own = ["browser_login", "builder", "http", "new", "resources"];
     let of_traits = ["as_mut", "as_ref", "borrow", "clone", "deref", "drop", "into_iter"];
     Scope::new(&[&KEYWORDS, &own, &of_traits, &["aux", "con", "nul", "prn"]])
 }

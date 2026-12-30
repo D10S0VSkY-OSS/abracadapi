@@ -3,6 +3,7 @@
 mod checks;
 mod client;
 mod layout;
+mod login;
 mod method;
 mod names;
 mod project;
@@ -13,7 +14,7 @@ mod types;
 
 use std::{collections::BTreeMap, path::PathBuf};
 
-use abracadapi_plan::{Scope, groups, pascal, title};
+use abracadapi_plan::{Group, Scope, camel, groups, pascal, title};
 use abracadapi_spec::Api;
 
 use checks::Checks;
@@ -57,7 +58,10 @@ fn write(api: &Api, package: &str, checks: Option<Checks>) -> BTreeMap<PathBuf, 
     let mut types = Types::new(&api.document, scope);
     types.checks = checks;
     let (mut attributes, mut names) = (names::of_class(), Scope::default());
-    let new = |group| Resource::new(group, &mut attributes, &mut names, &mut types);
+    let new = |group: Group<'_>| {
+        let attribute = attributes.unique(&camel(&group.name));
+        Resource::new(attribute, group, &mut names, &mut types)
+    };
     let resources: Vec<Resource> = groups(&api.operations).into_iter().map(new).collect();
     let client = Client::new(api, class, package);
     let (inputs, models) = (types.file(Side::Input), types.file(Side::Output));
@@ -78,8 +82,8 @@ fn write(api: &Api, package: &str, checks: Option<Checks>) -> BTreeMap<PathBuf, 
     }
     files.extend(RUNTIME.map(|(name, text)| (format!("src/runtime/{name}.ts"), text.to_owned())));
     files.extend(project::files(api, package, &client, &resources, types.checks.is_some()));
-    files.extend(
-        resources.into_iter().map(|one| (format!("src/resources/{}.ts", one.file), one.text)),
-    );
+    files.extend(client.login());
+    let all = resources.iter().flat_map(Resource::all);
+    files.extend(all.map(|one| (format!("src/resources/{}.ts", one.file), one.text.clone())));
     files.into_iter().map(|(name, text)| (PathBuf::from(name), text)).collect()
 }

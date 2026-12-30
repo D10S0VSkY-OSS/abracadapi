@@ -13,6 +13,7 @@ ci:
 	$(BUILD) $(DATA)/hostile.yaml --out $(OUT)/evil --package evil
 	$(BUILD) $(DATA)/bank.yaml --out $(OUT)/bank
 	$(BUILD) $(DATA)/files.yaml --out $(OUT)/files
+	$(BUILD) $(DATA)/club.yaml --names $(DATA)/club.names.yaml --out $(OUT)/club
 	$(BUILD) zoo.yaml --out $(OUT)/zoo
 	$(CARGO) cargo fmt --all --check
 	$(CARGO) cargo clippy --quiet --workspace --all-targets --locked -- -D warnings

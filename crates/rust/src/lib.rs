@@ -3,6 +3,7 @@
 mod client;
 mod docs;
 mod layout;
+mod login;
 mod method;
 mod names;
 mod project;
@@ -39,18 +40,22 @@ pub fn package_name(api: &Api, asked: Option<&str>) -> String {
 /// Every file of the SDK, by its path inside the output folder.
 pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
     let mut types = types::Types::new(&api.document);
-    let mut files = BTreeMap::new();
-    let mut resources = Vec::new();
-    let (mut scope, mut classes) = (names::of_client(), names::Classes::of_types());
-    for group in groups(&api.operations) {
-        let class = classes.unique(&names::class(&group.name));
-        let name = scope.unique(&group.name);
-        let (resource, text) = resource::write(name, class, group.methods, &mut types);
-        files.insert(format!("src/resources/{}.rs", resource.name), text);
-        resources.push(resource);
-    }
+    let mut writer = resource::Writer {
+        types: &mut types,
+        files: names::of_client(),
+        classes: names::Classes::of_types(),
+        written: Vec::new(),
+    };
+    let mut scope = names::of_client();
+    let groups = groups(&api.operations).into_iter();
+    let resources: Vec<_> =
+        groups.map(|group| writer.write(scope.unique(&group.name), group)).collect();
+    let written = writer.written;
+    let modules = modules(&written);
+    let place = |(name, _, text)| (format!("src/resources/{name}.rs"), text);
+    let mut files: BTreeMap<_, _> = written.into_iter().map(place).collect();
     let client = client::Client::new(api, package, &resources);
-    files.insert("src/resources/mod.rs".to_owned(), modules(&resources));
+    files.insert("src/resources/mod.rs".to_owned(), modules);
     files.insert("src/client.rs".to_owned(), client.write());
     let types = types.finish();
     let is_recursive = types.iter().any(|(_, text)| text.contains("Box<"));
@@ -58,13 +63,16 @@ pub fn generate(api: &Api, package: &str) -> BTreeMap<PathBuf, String> {
     files.extend(types.map(|(name, text)| (format!("src/{name}"), text)));
     let sign = client.is_signed().then_some(include_str!("../runtime/aws.rs"));
     files.extend(sign.map(|text| ("src/aws.rs".to_owned(), text.to_owned())));
+    let login = api.login.iter().flat_map(|_| login::RUNTIME);
+    files.extend(login.map(|(name, text)| (format!("src/{name}"), text.to_owned())));
     files.extend(RUNTIME.map(|(name, text)| (format!("src/http/{name}"), text.to_owned())));
-    files.extend(project::files(&api.version, &client, &resources));
+    files.extend(project::files(api, &client, &resources));
     files.into_iter().map(|(name, text)| (PathBuf::from(name), text)).collect()
 }
 
-fn modules(resources: &[resource::Resource]) -> String {
-    let mut all: Vec<_> = resources.iter().map(|one| (&one.name, &one.class)).collect();
+/// `mod.rs`, from the files with their types.
+fn modules(files: &[(String, String, String)]) -> String {
+    let mut all: Vec<_> = files.iter().map(|(name, class, _)| (name, class)).collect();
     all.sort_by_key(|(name, _)| layout::order(name));
     let files: String = all.iter().map(|(name, _)| format!("mod {name};\n")).collect();
     let uses: String =

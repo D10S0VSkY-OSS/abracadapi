@@ -12,16 +12,18 @@ ci: node_modules
 	$(BUILD) $(DATA)/hostile.yaml --out $(OUT)/evil --package evil
 	$(BUILD) $(DATA)/bank.yaml --out $(OUT)/bank
 	$(BUILD) $(DATA)/files.yaml --out $(OUT)/files
+	$(BUILD) $(DATA)/club.yaml --names $(DATA)/club.names.yaml --out $(OUT)/club
 	$(BUILD) odd.yaml --out $(OUT)/odd --package @group/odd
 	$(BUILD) $(DATA)/shop.yaml --out $(OUT)/checked --check-answers
 	$(BUILD) $(DATA)/hostile.yaml --out $(OUT)/checked-evil --package evil --check-answers
 	$(BUILD) odd.yaml --out $(OUT)/checked-odd --package odd --check-answers
 	$(BIN)/biome check --error-on-warnings $(ROOT)/crates/typescript/runtime .
-	$(BIN)/biome check --error-on-warnings $(OUT)/shop $(OUT)/evil $(OUT)/bank $(OUT)/files $(OUT)/odd $(OUT)/checked $(OUT)/checked-evil $(OUT)/checked-odd
+	$(BIN)/biome check --error-on-warnings $(OUT)/shop $(OUT)/evil $(OUT)/bank $(OUT)/files $(OUT)/club $(OUT)/odd $(OUT)/checked $(OUT)/checked-evil $(OUT)/checked-odd
 	$(BIN)/tsc -p $(OUT)/shop
 	$(BIN)/tsc -p $(OUT)/evil
 	$(BIN)/tsc -p $(OUT)/bank
 	$(BIN)/tsc -p $(OUT)/files
+	$(BIN)/tsc -p $(OUT)/club
 	$(BIN)/tsc -p $(OUT)/odd
 	$(BIN)/tsc -p $(OUT)/checked
 	$(BIN)/tsc -p $(OUT)/checked-evil

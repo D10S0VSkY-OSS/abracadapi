@@ -3,12 +3,13 @@
 
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Error, Result, bail};
 use reqwest::{Client, Url};
 use serde_json::Value;
 use tokio::sync::Mutex;
 
 use crate::{
+    flow::Program,
     http::is_local,
     session::{Session, now},
 };
@@ -85,8 +86,8 @@ impl Tokens {
         if !scopes.is_empty() {
             form.push(("scope", scopes));
         }
-        let secret = client_secret.as_deref();
-        let answer = exchange(client, &self.url, client_id, secret, &form).await?;
+        let program = Program { id: client_id, secret: client_secret.as_deref() };
+        let answer = program.exchange(client, &self.url, &form).await.map_err(Error::msg)?;
         let token = answer.get("access_token").and_then(Value::as_str).unwrap_or_default();
         let life = answer.get("expires_in").and_then(Value::as_u64).unwrap_or(DEFAULT_LIFE);
         Ok((token.to_owned(), end(life)))
@@ -104,8 +105,9 @@ impl Tokens {
             bail!("the login has ended: log in again");
         };
         let form = [("grant_type", "refresh_token"), ("refresh_token", &refresh)];
-        let secret = self.grant.client_secret.as_deref();
-        let answer = exchange(client, &self.url, &session.client_id, secret, &form).await;
+        let program =
+            Program { id: &session.client_id, secret: self.grant.client_secret.as_deref() };
+        let answer = program.exchange(client, &self.url, &form).await.map_err(Error::msg);
         session.save(&answer.context("the login has ended: log in again")?)?;
         Ok((session.token.clone(), end(session.end.saturating_sub(now()))))
     }
@@ -119,36 +121,4 @@ fn end(life: u64) -> Instant {
 fn fresh(session: &Session) -> Option<(String, Instant)> {
     let left = session.end.checked_sub(now()).filter(|left| *left > MARGIN)?;
     Some((session.token.clone(), end(left)))
-}
-
-/// Asks the server of tokens. The standard asks servers to take the secret in the header. Some
-/// only take it in the body, so that is the second try.
-pub(crate) async fn exchange(
-    client: &Client,
-    url: &Url,
-    id: &str,
-    secret: Option<&str>,
-    form: &[(&str, &str)],
-) -> Result<Value> {
-    let send = async |in_body: bool| {
-        let mut form = form.to_vec();
-        let mut request = client.post(url.clone()).header("accept", "application/json");
-        match secret {
-            Some(secret) if !in_body => request = request.basic_auth(id, Some(secret)),
-            _ => form.push(("client_id", id)),
-        }
-        form.extend(secret.filter(|_| in_body).map(|secret| ("client_secret", secret)));
-        request.form(&form).send().await.map_err(reqwest::Error::without_url)
-    };
-    let mut response = send(false).await?;
-    if secret.is_some() && response.status().is_client_error() {
-        response = send(true).await?;
-    }
-    let status = response.status();
-    let answer: Value = response.json().await.unwrap_or_default();
-    if answer.get("access_token").and_then(Value::as_str).is_none() {
-        let reason = answer.get("error").and_then(Value::as_str).unwrap_or("no token");
-        bail!("{url} did not give a token: HTTP {status}, {reason}");
-    }
-    Ok(answer)
 }

@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { Bank } from "../../target/typescript/bank/dist/index.js";
+import { Club } from "../../target/typescript/club/dist/index.js";
+import { browserLogin } from "../../target/typescript/club/dist/login.js";
 import {
 	ConnectionFailed,
 	Shop,
@@ -17,6 +19,8 @@ const answers = {
 	"GET /items/far": [302, null, { location: "http://127.0.0.2:1/" }],
 	"POST /items": [200, item, {}],
 	"POST /oauth/token": [200, { access_token: "t1" }, {}],
+	"POST /token": [200, { access_token: "t2" }, {}],
+	"GET /chat/completions": [200, [], {}],
 	"GET /me": [200, { name: "Ada" }, {}],
 };
 const seen = [];
@@ -54,6 +58,20 @@ for await (const { word } of await client.chat.ask({ text: "hi" })) {
 const bank = new Bank({ baseUrl, clientId: "me", clientSecret: "s3cret" });
 assert.equal((await bank.accounts.getMe()).name, "Ada");
 assert.equal(seen.at(-1).headers.authorization, "Bearer t1");
+
+const openPage = async (address) => {
+	const page = new URL(address).searchParams;
+	const query = new URLSearchParams({ code: "a", state: page.get("state") });
+	assert.equal(
+		(await fetch(`${page.get("redirect_uri")}?${query}`)).status,
+		200,
+	);
+};
+const session = await browserLogin({ clientId: "me", baseUrl, openPage });
+await new Club({ token: session.token, baseUrl }).chat.completions.list();
+assert.equal(seen.at(-1).headers.authorization, "Bearer t2");
+process.env.PATH = "";
+await assert.rejects(browserLogin({ clientId: "me", baseUrl }), /openPage/);
 
 server.closeAllConnections();
 await new Promise((resolve) => server.close(resolve));

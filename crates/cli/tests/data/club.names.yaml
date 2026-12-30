@@ -1,0 +1,14 @@
+resources:
+  chat:
+    methods: { ping: get /chat }
+    subresources:
+      completions: { methods: { list: get /chat/completions, create: post /chat/completions } }
+  # Two groups with no methods of their own, and a method with the name of a group.
+  admin:
+    subresources:
+      staff:
+        subresources:
+          people:
+            methods: { roles: "get /people/{id}" }
+            subresources:
+              roles: { methods: { list: "get /people/{id}/roles" } }

@@ -4,12 +4,13 @@ use std::{
     collections::BTreeMap,
     env,
     fmt::Write,
+    pin::Pin,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use aws_lc_rs::{digest, hmac};
 use reqwest::{
-    Request, Url,
+    Request, Response, Url,
     header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue},
 };
 
@@ -17,27 +18,51 @@ const DATE: HeaderName = HeaderName::from_static("x-amz-date");
 const CONTENT: HeaderName = HeaderName::from_static("x-amz-content-sha256");
 const TOKEN: HeaderName = HeaderName::from_static("x-amz-security-token");
 
+type Signing<'a> = Pin<Box<dyn Future<Output = Result<(), &'static str>> + Send + 'a>>;
+
 /// `secret` is `KEY_ID:SECRET`, with `:SESSION_TOKEN` when there is one. Without it, the
 /// variables of AWS are used, and without them the request goes as it is.
-pub fn sign(
+pub fn sign<'a>(
+    request: &'a mut Request,
+    service: &'a str,
+    secret: Option<&'a str>,
+    now: SystemTime,
+) -> Signing<'a> {
+    Box::pin(async move {
+        let secret = secret.map(str::to_owned).or_else(from_env);
+        match secret.filter(|_| !request.headers().contains_key(AUTHORIZATION)) {
+            Some(secret) => {
+                let payload = whole(request).await?;
+                write(request, service, &secret, now, &payload)
+            }
+            None => Ok(()),
+        }
+    })
+}
+
+/// The hash of the body. A form is written while it is sent, so it is written here first.
+async fn whole(request: &mut Request) -> Result<String, &'static str> {
+    let Some(body) = request.body_mut().take() else {
+        return Ok(hash(&[]));
+    };
+    let bytes = Response::from(http::Response::new(body)).bytes().await;
+    let bytes = bytes.map_err(|_| "the body cannot be read, and it has to be signed")?;
+    let payload = hash(&bytes);
+    *request.body_mut() = Some(bytes.into());
+    Ok(payload)
+}
+
+fn write(
     request: &mut Request,
     service: &str,
-    secret: Option<&str>,
+    secret: &str,
     now: SystemTime,
+    payload: &str,
 ) -> Result<(), &'static str> {
-    let secret = secret.map(str::to_owned).or_else(from_env);
-    let Some(secret) = secret.filter(|_| !request.headers().contains_key(AUTHORIZATION)) else {
-        return Ok(());
-    };
     let mut parts = secret.splitn(3, ':');
     let (Some(id), Some(key)) = (parts.next(), parts.next()) else {
         return Err("a credential of AWS is KEY_ID:SECRET, with :SESSION_TOKEN if it has one");
     };
-    let body = match request.body() {
-        None => Some(&[][..]),
-        Some(body) => body.as_bytes(),
-    };
-    let payload = hash(body.ok_or("a body that is sent in pieces cannot be signed")?);
     let time = stamp(now);
     let mut add = |name, text: &str| -> Result<(), &'static str> {
         let value = HeaderValue::from_str(text);
@@ -51,7 +76,7 @@ pub fn sign(
         add(TOKEN, token)?;
     }
     if service == "s3" {
-        add(CONTENT, &payload)?;
+        add(CONTENT, payload)?;
     }
 
     let query = query(request.url());
@@ -59,7 +84,7 @@ pub fn sign(
     request
         .url_mut()
         .set_query(Some(&query).filter(|query| !query.is_empty()).map(|x| &**x));
-    let (names, text) = summary(request, service, &query, &payload);
+    let (names, text) = summary(request, service, &query, payload);
     let (scope, signature) = seal(key, &time, &region(request.url()), service, &text);
     let value = format!(
         "AWS4-HMAC-SHA256 Credential={id}/{scope}, SignedHeaders={names}, Signature={signature}"
