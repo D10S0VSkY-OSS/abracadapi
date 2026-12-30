@@ -6,18 +6,24 @@ use serde_json::Value;
 
 use crate::{client::Client, resource::Resource};
 
+const CHECKED: &str = "\
+- Each answer is checked while the program runs: one that does not match the document is an\n  \
+`UnexpectedReply` that says which field, and has the answer in `body`. New fields and new values\n  \
+of a list of texts are fine, and so is `null` in an optional field.\n";
+
 pub fn files(
     api: &Api,
     package: &str,
     client: &Client,
     resources: &[Resource],
+    is_checked: bool,
 ) -> [(String, String); 5] {
     [
         ("package.json", manifest(api, package, client)),
         ("tsconfig.json", include_str!("../project/tsconfig.json").to_owned()),
         (".gitignore", "dist/\nnode_modules/\n".to_owned()),
         ("AGENTS.md", agents(client)),
-        ("README.md", readme(package, client, resources)),
+        ("README.md", readme(package, client, resources, is_checked)),
     ]
     .map(|(name, text)| (name.to_owned(), text))
 }
@@ -53,7 +59,7 @@ fn version(text: &str) -> String {
     numbers.iter().map(u32::to_string).collect::<Vec<_>>().join(".")
 }
 
-fn readme(package: &str, client: &Client, resources: &[Resource]) -> String {
+fn readme(package: &str, client: &Client, resources: &[Resource], is_checked: bool) -> String {
     let title = client
         .title()
         .replace(['<', '>', '[', ']', '`', '#', '\\', '!', '*'], "")
@@ -75,6 +81,7 @@ fn readme(package: &str, client: &Client, resources: &[Resource]) -> String {
         .replace("{call}", &call)
         .replace("{class}", &client.class)
         .replace("{package}", package)
+        .replace("{checks}", if is_checked { CHECKED } else { "" })
         .replace("{pages}", &pages)
         .replace("{title}", &title)
 }

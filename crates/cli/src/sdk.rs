@@ -29,6 +29,9 @@ pub struct Args {
     /// A file with the names of groups and methods, such as a `stainless.yml`
     #[arg(long, value_name = "FILE")]
     names: Option<PathBuf>,
+    /// In TypeScript, check the answers of the API while the program runs, as Python and Rust do
+    #[arg(long)]
+    check_answers: bool,
     #[command(flatten)]
     publish: publish::Options,
 }
@@ -42,6 +45,9 @@ pub enum Language {
 }
 
 pub fn run(args: &Args) -> Result<Outcome> {
+    if args.check_answers && !matches!(args.lang, Language::Typescript) {
+        bail!("--check-answers is for TypeScript: Python and Rust already do it, and Go does not");
+    }
     let (document, mut api) = source::local(&args.document)?;
     source::rename(&mut api, args.names.as_deref())?;
     let old = output::old_files(&args.out)?;
@@ -52,6 +58,9 @@ pub fn run(args: &Args) -> Result<Outcome> {
     }
     let (name, generate): (Name, Generate) = match args.lang {
         Language::Python => (abracadapi_python::package_name, abracadapi_python::generate),
+        Language::Typescript if args.check_answers => {
+            (abracadapi_typescript::package_name, abracadapi_typescript::generate_checked)
+        }
         Language::Typescript => {
             (abracadapi_typescript::package_name, abracadapi_typescript::generate)
         }
@@ -93,6 +102,7 @@ pub fn run(args: &Args) -> Result<Outcome> {
         .with("--package", Some(&package))
         .with("--package-version", args.package_version.as_deref())
         .with_file("--names", args.names.as_deref(), &args.out)
+        .with_flag("--check-answers", args.check_answers)
         .with("--license", license)
         .with("--publish", home.as_ref().map(|_| "github"))
         .with("--repository", home.as_ref().map(|home| home.repository.as_str()));

@@ -8,6 +8,7 @@ use abracadapi_spec::{Document, Field, Object, Type, summary};
 use serde_json::Value;
 
 use crate::{
+    checks::Checks,
     layout::{render, text},
     shape::{ANY_NUMBER, ANY_TEXT, Shape},
     text::{comment, key, literal},
@@ -42,6 +43,8 @@ pub struct Types<'a> {
     names: HashMap<&'a str, String>,
     outputs: Definitions,
     inputs: Definitions,
+    /// What checks the answers, when it is asked for.
+    pub checks: Option<Checks>,
 }
 
 /// Those of one file.
@@ -64,7 +67,7 @@ impl<'a> Types<'a> {
         let all = all.into_iter().flatten();
         let names = all.map(|(name, _)| (name.as_str(), scope.unique(&pascal(name)))).collect();
         let new = |scope| Definitions { scope, seen: HashSet::new(), pending: VecDeque::new() };
-        Self { doc, names, outputs: new(scope.clone()), inputs: new(scope) }
+        Self { doc, names, outputs: new(scope.clone()), inputs: new(scope), checks: None }
     }
 
     fn side(&mut self, side: Side) -> &mut Definitions {
@@ -184,7 +187,12 @@ impl<'a> Types<'a> {
     fn declare(&mut self, name: &str, extra: Extra, place: &mut Place) -> String {
         match extra {
             Extra::Object(object) => self.interface(name, name, &object, place),
-            Extra::Alias(shape) => shape.declare(name) + "\n",
+            Extra::Alias(shape) => {
+                if let Some(checks) = self.checks_of(place) {
+                    checks.alias(name, &shape);
+                }
+                shape.declare(name) + "\n"
+            }
         }
     }
 
@@ -196,19 +204,31 @@ impl<'a> Types<'a> {
         object: &Object,
         place: &mut Place,
     ) -> String {
+        if let Some(checks) = self.checks_of(place) {
+            checks.object(name);
+        }
         let fields: String = object
             .fields
             .iter()
             .map(|field| {
                 let hint = format!("{hint}{}", pascal(&field.name));
-                self.field(field, &hint, place)
+                self.field(name, field, &hint, place)
             })
             .collect();
         format!("export interface {name} {{\n{fields}}}\n")
     }
 
-    fn field(&mut self, field: &Field, hint: &str, place: &mut Place) -> String {
+    /// Only what the API returns is checked.
+    fn checks_of(&mut self, place: &Place) -> Option<&mut Checks> {
+        self.checks.as_mut().filter(|_| place.side == Side::Output)
+    }
+
+    /// `owner` is the type that has the field.
+    fn field(&mut self, owner: &str, field: &Field, hint: &str, place: &mut Place) -> String {
         let shape = self.shape(&field.ty, hint, place);
+        if let Some(checks) = self.checks_of(place) {
+            checks.field(owner, field, &shape);
+        }
         let about = summary(&field.description, 200);
         let about = comment(&[about, format_of(&field.ty).to_owned()], 1);
         let mark = if field.required { ":" } else { "?:" };

@@ -17,6 +17,8 @@ use crate::{
 pub struct Places {
     pub output: Place,
     pub input: Place,
+    /// What `runtime/check.ts` has to find in the answer of the last method, if it does.
+    pub returns: Option<String>,
 }
 
 /// A value of the call: where it goes and what the code says to read it.
@@ -79,7 +81,14 @@ impl<'a> Method<'a> {
         let signature = self.signature(&hint, types, places);
         declared.push_str(&types.extras(&mut places.input));
         declared.push_str(&types.extras(&mut places.output));
-        (declared, format!("{}{signature} {{\n{}\t}}\n", self.about(), self.call()))
+        (
+            declared,
+            format!(
+                "{}{signature} {{\n{}\t}}\n",
+                self.about(),
+                self.call(places.returns.as_deref())
+            ),
+        )
     }
 
     fn field(&self, given: &Given) -> Field {
@@ -163,6 +172,14 @@ impl<'a> Method<'a> {
                 shape
             }
         };
+        let is_list = matches!(self.reply, Reply::Linked(_) | Reply::Cursor { .. });
+        let checked = match (&self.reply, &shape) {
+            (Reply::Json(_), shape) => Some(shape.plain()),
+            (Reply::Events(_), Shape::Of(_, item)) => Some(item.plain()),
+            (_, Shape::Of(_, item)) if is_list => Some(Shape::List(item.clone()).plain()),
+            _ => None,
+        };
+        places.returns = checked.filter(|_| types.checks.is_some());
         generic("Promise", &shape)
     }
 

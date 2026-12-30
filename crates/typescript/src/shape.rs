@@ -68,6 +68,32 @@ impl Shape {
         }
     }
 
+    /// The type for `runtime/check.ts`, in one line. As the type, it takes values that the
+    /// document does not list.
+    pub fn plain(&self) -> String {
+        match self {
+            Word(ANY_TEXT) => "string".to_owned(),
+            Word(ANY_NUMBER) => "number".to_owned(),
+            Word(word) => (*word).to_owned(),
+            Value(value) if is_text(value) => "string".to_owned(),
+            Value(value) if matches!(value.as_str(), "true" | "false") => "boolean".to_owned(),
+            Value(_) => "number".to_owned(),
+            Named(name) => name.strip_prefix("models.").unwrap_or(name).to_owned(),
+            Of(name, item) => format!("{name}<{}>", item.plain()),
+            List(item) if matches!(**item, Union(_)) => format!("({})[]", item.plain()),
+            List(item) => format!("{}[]", item.plain()),
+            Union(parts) => {
+                let mut kept: Vec<String> = Vec::new();
+                for part in parts.iter().map(Shape::plain) {
+                    if !kept.contains(&part) {
+                        kept.push(part);
+                    }
+                }
+                kept.join(" | ")
+            }
+        }
+    }
+
     /// What goes after `name:`, with its space.
     pub fn after_colon(&self) -> Vec<Doc> {
         match self {

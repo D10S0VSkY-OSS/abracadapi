@@ -25,7 +25,7 @@ await client.{call};
 - The types have the names of the JSON, and nothing is converted: dates are text, and whole numbers
   above 2^53 lose digits, because `JSON.parse` reads them as `number`. Fields that the document does
   not list are there too: `(item as Item & { more?: string }).more`.
-- A file is a `File`, a `Blob` or bytes: `new File([bytes], "photo.png")`.
+{checks}- A file is a `File`, a `Blob` or bytes: `new File([bytes], "photo.png")`.
 
 ## A private certificate
 

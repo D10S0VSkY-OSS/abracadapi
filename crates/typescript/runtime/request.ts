@@ -24,6 +24,8 @@ export interface Call {
 	bodyIsOptional?: boolean;
 	/** The header with the key that lets the API know a call that it has already done. */
 	key?: string;
+	/** The type of the answer, when it is checked. */
+	returns?: string;
 	/** The whole address, for the next page of a list. */
 	url?: URL;
 }
