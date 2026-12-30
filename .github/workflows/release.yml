@@ -20,12 +20,12 @@ jobs:
     if: ${{ !inputs.run }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    defaults:
+    defaults: &bash
       run:
         shell: bash
-    steps:
+    steps: &test
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -45,6 +45,14 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         if: runner.os == 'Linux'
 
+  # GitHub often has no free Mac, and cancels the job after 15 minutes. That does not stop
+  # the release; a test that fails on a Mac does.
+  test-mac:
+    if: ${{ !inputs.run }}
+    runs-on: macos-latest
+    defaults: *bash
+    steps: *test
+
   wheels:
     needs: test
     strategy:
@@ -52,11 +60,9 @@ jobs:
         include:
           - { os: ubuntu-latest, target: x86_64 }
           - { os: ubuntu-24.04-arm, target: aarch64 }
-          - { os: macos-latest, target: x86_64 }
-          - { os: macos-latest, target: aarch64 }
           - { os: windows-latest, target: x64 }
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &wheel
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -69,6 +75,18 @@ jobs:
         with:
           name: wheel-${{ matrix.os }}-${{ matrix.target }}
           path: dist
+
+  # Without its package, a Mac compiles the sdist.
+  wheels-mac:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: x86_64 }
+          - { os: macos-latest, target: aarch64 }
+    runs-on: ${{ matrix.os }}
+    steps: *wheel
 
   sdist:
     needs: test
@@ -87,10 +105,11 @@ jobs:
           path: dist
 
   publish:
-    needs: [wheels, sdist]
+    needs: [wheels, sdist, test-mac, wheels-mac]
     if: >-
       always() && (inputs.run || (startsWith(github.ref, 'refs/tags/v')
-      && needs.wheels.result == 'success' && needs.sdist.result == 'success'))
+      && needs.wheels.result == 'success' && needs.sdist.result == 'success'
+      && !contains(needs.*.result, 'failure')))
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
