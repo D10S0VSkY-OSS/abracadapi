@@ -2,7 +2,7 @@
 
 > Turns an OpenAPI document (2.0, 3.0 or 3.1, JSON or YAML, a file or an address) into an SDK for Python, TypeScript, Go or Rust, a command line program, an MCP server or an agent skill. One binary, no account, no telemetry. It also says what a new version of the API breaks.
 
-Run it with `uvx abracadapi`, or install it with `uv tool install abracadapi` or `pip install abracadapi`. On Macs with Apple Silicon, 0.1.0 is compiled on install and needs Rust. Nothing asks questions. `--json` gives the result as JSON, and errors go to standard error with an exit code that is not zero.
+Run it with `uvx abracadapi`, or install it with `uv tool install abracadapi` or `pip install abracadapi`. When a version has no ready-made package for a machine, it is compiled on install and needs Rust. Nothing asks questions. `--json` gives the result as JSON, and errors go to standard error with an exit code that is not zero.
 
 ## Commands
 

@@ -29,7 +29,7 @@ pub struct Out {
 pub fn run(args: &Args) -> Result<Outcome> {
     let api = source::read(&args.document)?;
     let base = args.base_url.as_ref().or(api.base_url.as_ref());
-    let base = base.context("the document has no server address: pass --base-url")?;
+    let base = base.context("the document does not say the host of the API: pass --base-url")?;
     let text = abracadapi_app::login(&api, &args.name, base, &args.options)?;
     Ok(Outcome { text, data: json!({ "name": args.name }) })
 }

@@ -16,7 +16,7 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<Outcome> {
-    let old = source::parse(&source::text(&args.old)?, &args.old)?;
+    let old = Api::new(source::load(&args.old)?.1)?;
     let new = source::read(&args.new)?;
     Ok(outcome(&compare(&old, &new), &old, &new))
 }

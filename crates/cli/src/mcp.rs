@@ -54,7 +54,7 @@ enum Mode {
 pub fn run(args: Args) -> Result<()> {
     let api = crate::source::read(&args.document)?;
     let base = args.base_url.or_else(|| api.base_url.clone());
-    let base = base.context("the document has no server address: pass --base-url")?;
+    let base = base.context("the document does not say the host of the API: pass --base-url")?;
     let certificates = args.ca_cert.map(fs::read).transpose().context("cannot read --ca-cert")?;
     let target = Target::new(Settings {
         timeout: Duration::from_secs(args.timeout),

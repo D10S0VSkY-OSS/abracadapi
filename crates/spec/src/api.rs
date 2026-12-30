@@ -10,7 +10,7 @@ pub struct Api {
     pub title: String,
     pub version: String,
     pub description: String,
-    /// The first server with its variables filled in. It may be relative.
+    /// The first server with its variables filled in. Nothing when it has no host.
     pub base_url: Option<String>,
     /// The credentials that it takes. The first one is the most used.
     pub credentials: Vec<Credential>,
@@ -88,5 +88,5 @@ pub(crate) fn base_url(doc: &Document) -> Option<String> {
         let default = text(variable, "default");
         url = url.replace(&format!("{{{name}}}"), &default);
     }
-    Some(url.trim_end_matches('/').to_owned()).filter(|url| !url.is_empty())
+    Some(url.trim_end_matches('/').to_owned()).filter(|url| url.contains("://"))
 }

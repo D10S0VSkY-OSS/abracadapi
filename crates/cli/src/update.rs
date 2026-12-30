@@ -5,6 +5,7 @@ use std::{
 
 use abracadapi_app::{Embedded, is_ours};
 use abracadapi_diff::{compare, next_version};
+use abracadapi_spec::Api;
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use serde_json::json;
@@ -105,12 +106,12 @@ fn replace(found: &mut [Written], from: &Path) -> Result<Outcome> {
     let [document] = documents[..] else {
         bail!("there are several documents: choose the folder of one of them");
     };
-    let text = source::text(from)?;
-    let new = source::parse(&text, from)?;
+    let (text, new) = source::load(from)?;
+    let new = Api::new(new)?;
     if new.operations.is_empty() {
         bail!("the new document has no operations");
     }
-    let old = source::parse(&source::text(document)?, document)?;
+    let old = Api::new(source::load(document)?.1)?;
     let changes = compare(&old, &new);
     let outcome = diff::outcome(&changes, &old, &new);
     let said = (old.version != new.version).then_some(new.version.as_str());
