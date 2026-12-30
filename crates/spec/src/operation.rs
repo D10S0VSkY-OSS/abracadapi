@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use crate::{Body, Document, Parameter, Reply, auth, parameter::text};
+use crate::{Body, Document, Name, Parameter, Reply, auth, names, parameter::text};
 
 const METHODS: [&str; 7] = ["get", "head", "post", "put", "patch", "delete", "options"];
 
@@ -9,6 +9,8 @@ const METHODS: [&str; 7] = ["get", "head", "post", "put", "patch", "delete", "op
 pub struct Operation {
     /// `operationId`, or one made from the method and the path.
     pub id: String,
+    /// The one that a person chose, if any.
+    pub name: Option<Name>,
     pub method: String,
     pub path: String,
     pub summary: String,
@@ -28,6 +30,11 @@ impl Operation {
     /// Whether calling it changes nothing.
     pub fn is_read_only(&self) -> bool {
         matches!(self.method.as_str(), "GET" | "HEAD")
+    }
+
+    /// `GET /items/{}`: which operation it is, also in another version of the document.
+    pub fn key(&self) -> String {
+        names::key(&self.method, &self.path)
     }
 
     /// The part of the API it belongs to: its first tag, or the start of its path.
@@ -69,6 +76,7 @@ impl Operation {
         let tags = op.get("tags").and_then(Value::as_array).into_iter().flatten();
         Ok(Self {
             id: if id.is_empty() { id_from_path(method, path) } else { id },
+            name: None,
             method: method.to_ascii_uppercase(),
             path: path.to_owned(),
             summary: text(op, "summary"),

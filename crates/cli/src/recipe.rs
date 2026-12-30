@@ -17,6 +17,14 @@ impl Recipe {
         self
     }
 
+    /// A file, relative like the document. Without its place, nothing can be repeated.
+    pub fn with_file(mut self, option: &str, file: Option<&Path>, out: &Path) -> Self {
+        let Some(file) = file else { return self };
+        let Some(file) = beside(file, out) else { return Self(Vec::new()) };
+        self.push(Some(format!("{option}={file}")));
+        self
+    }
+
     pub fn with_choice(mut self, only: &[String], allow_write: bool) -> Self {
         only.iter().for_each(|tag| self.push(Some(format!("--only={tag}"))));
         self.push(allow_write.then(|| "--allow-write".to_owned()));

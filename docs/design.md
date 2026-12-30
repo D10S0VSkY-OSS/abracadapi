@@ -84,7 +84,9 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
   rest, the client has an option, because an API that ignores the key would do the work twice.
 - Groups come from tags, or from the path when there are none; methods from `operationId`.
 - Pages follow the `Link` header. So does cursor pagination in the style of Stripe. A file to
-  declare others and to rename methods is left for later.
+  declare others is left for later.
+- `--names` gives groups and methods other names. It reads the `resources` of a `stainless.yml`, so that who comes
+  from there keeps the names and there is no second format. An operation is matched by method and path.
 - `--out` must be empty or a folder this tool generated before; anything else is refused.
 
 **Credentials.** The security schemes that the operations use, the most used first.

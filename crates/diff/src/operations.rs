@@ -34,18 +34,13 @@ pub fn compare(old: &Api, new: &Api) -> Vec<Change> {
     changes
 }
 
-/// By method and path. The name of a value in the path does not matter: `/items/{}`.
+/// By method and path.
 fn entries(api: &Api) -> HashMap<String, Entry<'_>> {
     let mut all = HashMap::new();
     for group in groups(&api.operations) {
         for Named { name, operation } in group.methods {
-            let mut key = format!("{} ", operation.method);
-            for (at, part) in operation.path.split('{').enumerate() {
-                let fixed = part.split_once('}').filter(|_| at > 0);
-                key += &fixed.map_or(part.to_owned(), |(_, rest)| format!("{{}}{rest}"));
-            }
             let method = Method::new(&api.document, Named { name: name.clone(), operation });
-            all.insert(key, Entry { name: format!("{}.{name}", group.name), method });
+            all.insert(operation.key(), Entry { name: format!("{}.{name}", group.name), method });
         }
     }
     all

@@ -25,6 +25,7 @@ address in the current folder, because `update` compares with it.
 | To know what a new version breaks | `uvx abracadapi --json diff OLD NEW` |
 | To bring everything up to date | `uvx abracadapi --json update --from NEW` |
 | To publish the SDK by itself | add `--publish github --license MIT` to `build` |
+| Method names of their own, or those of a `stainless.yml` | add `--names FILE` to `build` |
 
 ## How to work
 

@@ -5,12 +5,12 @@
   "description": "Any OpenAPI document as MCP tools. Read-only by default, fast with thousands of operations.",
   "websiteUrl": "https://kiboup.com/en/blog/abracadapi/",
   "repository": { "url": "https://github.com/D10S0VSkY-OSS/abracadapi", "source": "github" },
-  "version": "0.1.2",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "abracadapi",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" },
       "packageArguments": [

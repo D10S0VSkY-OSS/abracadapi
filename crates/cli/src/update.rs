@@ -26,6 +26,8 @@ pub struct Args {
     from: Option<PathBuf>,
 }
 
+/// The option of `build` that has a file, relative to what it wrote.
+const NAMES: &str = "--names=";
 /// The option of `build` that this command raises.
 const VERSION: &str = "--package-version=";
 /// The version of an SDK when its document has none that serves.
@@ -94,7 +96,13 @@ fn written(path: &Path, words: Vec<String>) -> Option<Written> {
         return None;
     };
     let document = clean(&path.join(document))?;
-    Some(Written { path: path.to_owned(), document, command, options: words.collect() })
+    let mut options: Vec<String> = words.collect();
+    for option in &mut options {
+        if let Some(names) = option.strip_prefix(NAMES) {
+            *option = format!("{NAMES}{}", clean(&path.join(names))?.display());
+        }
+    }
+    Some(Written { path: path.to_owned(), document, command, options })
 }
 
 /// Puts the new document in the place of the old one, says what changed and raises the
@@ -107,11 +115,17 @@ fn replace(found: &mut [Written], from: &Path) -> Result<Outcome> {
         bail!("there are several documents: choose the folder of one of them");
     };
     let (text, new) = source::load(from)?;
-    let new = Api::new(new)?;
+    let mut new = Api::new(new)?;
     if new.operations.is_empty() {
         bail!("the new document has no operations");
     }
-    let old = Api::new(source::load(document)?.1)?;
+    let mut old = Api::new(source::load(document)?.1)?;
+    // shortcut: with several files of names, what changed is told with the first; tell it for
+    // each SDK when somebody has two.
+    let names = found.iter().flat_map(|one| &one.options).find_map(|word| word.strip_prefix(NAMES));
+    for api in [&mut old, &mut new] {
+        source::rename_quietly(api, names.map(Path::new))?;
+    }
     let changes = compare(&old, &new);
     let outcome = diff::outcome(&changes, &old, &new);
     let said = (old.version != new.version).then_some(new.version.as_str());
