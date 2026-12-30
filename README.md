@@ -1,25 +1,33 @@
 <!-- mcp-name: io.github.D10S0VSkY-OSS/abracadapi -->
 # abracadapi
 
+**Your API already has an OpenAPI file. In one second it can also have a command line, an SDK and tools for
+your agent.**
+
 ![A terminal: the SDK of Stripe in Python takes 0.18 seconds, a command line program 0.12, and diff says what breaks](https://raw.githubusercontent.com/D10S0VSkY-OSS/abracadapi/main/docs/demo.gif)
 
-Give it an OpenAPI file. It gives you an SDK for Python, TypeScript, Go or Rust, a command line program,
-an MCP server or an agent skill, in less than a second.
+## Try it now
 
-One small binary written in Rust. No account, no telemetry, nothing to configure, and the code that it
-writes is yours.
+Nothing to install, no account and no key. With [uv](https://docs.astral.sh/uv/), paste this:
 
-```console
-$ abracadapi build shop.yaml --out sdk/python
-sdk/python: 7 operations in 21 files
-
-$ abracadapi diff shop.yaml new.yaml
-Next version: **2.0.0**. The document says `1.0`.
-
-### Breaking
-
-- `items.list: page` is now required
+```bash
+uvx abracadapi cli https://petstore3.swagger.io/api/v3/openapi.json --out petstore
+./petstore pet find-pets-by-status --status available
 ```
+
+That is a real program calling a real API. Now change the address for the one of your API, and choose:
+
+| You want | Run |
+|---|---|
+| Your coding agent to use the API | `uvx abracadapi connect openapi.json --to claude` (or `codex`) |
+| A typed client | `uvx abracadapi build openapi.json --lang python --out sdk` (or `typescript`, `go`, `rust`) |
+| To know what a new version breaks | `uvx abracadapi diff old.json new.json` |
+
+Agents only get the operations that read, until you add `--allow-write`. There is no telemetry, and the code
+that it writes is yours.
+
+**Did your API break it?** [Tell us which one](https://github.com/D10S0VSkY-OSS/abracadapi/issues/new). Petstore
+did not work in 0.1.0: somebody told us, and 0.1.1 fixed it the same day.
 
 ## Install
 
@@ -312,6 +320,9 @@ Measured on a laptop, from start to end of the command:
 - A login with a browser from the SDKs, or for who connects to the MCP server over HTTP.
 
 ## Contributing
+
+The most useful thing is an API that fails: open an issue with the address of its document. To write code,
+the list above is a good place to start.
 
 [`AGENTS.md`](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/AGENTS.md) says where things are and how to check a change, for people too.
 [`docs/design.md`](https://github.com/D10S0VSkY-OSS/abracadapi/blob/main/docs/design.md) has the reasons.
