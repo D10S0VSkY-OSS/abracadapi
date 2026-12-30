@@ -49,6 +49,11 @@ fn reads_large_yaml_but_no_alias_bombs() {
 fn reads_yaml_as_version_1_2() {
     let document = Document::parse("openapi: 3.0.3\nx: [on, no, y, 1_0, true, 10]").unwrap();
     assert_eq!(document.root()["x"], json!(["on", "no", "y", "1_0", true, 10]));
+    // Numbers that no integer of 64 bits holds, as in JSON.
+    let text = "openapi: 3.0.3\nx: [18446744073709552000, -9223372036854776000, 1.5, null, -1]";
+    let document = Document::parse(text).unwrap();
+    let numbers = json!([18446744073709552000.0, -9223372036854776000.0, 1.5, null, -1]);
+    assert_eq!(document.root()["x"], numbers);
 }
 
 #[test]

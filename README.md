@@ -174,7 +174,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: D10S0VSkY-OSS/abracadapi@v0.1.1
+      - uses: D10S0VSkY-OSS/abracadapi@v0.1.2
         with: { document-url: "https://api.example.com/openapi.json" }
 ```
 
