@@ -26,7 +26,7 @@ await client.{call};
   above 2^53 lose digits, because `JSON.parse` reads them as `number`. Fields that the document does
   not list are there too: `(item as Item & { more?: string }).more`.
 {checks}- A file is a `File`, a `Blob` or bytes: `new File([bytes], "photo.png")`.
-
+{login}
 ## A private certificate
 
 In Node and Bun, without changing the code: `NODE_EXTRA_CA_CERTS=ca.pem node app.js`. In Deno, it is

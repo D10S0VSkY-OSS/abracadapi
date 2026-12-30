@@ -89,6 +89,7 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
   compares them. No library: the SDK keeps having no dependencies, and none can clash with the one of the person.
 - `--names` gives groups and methods other names. It reads the `resources` of a `stainless.yml`, so that who comes
   from there keeps the names and there is no second format. An operation is matched by method and path.
+  A group can have others: `chat.completions` is `client.chat.completions`, and its file `chat_completions`.
 - `--out` must be empty or a folder this tool generated before; anything else is refused.
 
 **Credentials.** The security schemes that the operations use, the most used first.
@@ -99,11 +100,15 @@ for issue in client.issues.list_for_repo(owner="o", repo="r"):   # follows the p
 - The OAuth token is kept until it expires. After a 401 it is asked for again, once.
 - `login` is the authorization code flow with PKCE and an answer to `127.0.0.1`, on any free port. The token
   goes to a file that only its user can read, tied to the origin of the API: another document with the
-  same name does not get it. It is only in the program and in `mcp`. An SDK lives inside another
-  application, which has its own way to log people in, so there `token` can be a function.
+  same name does not get it.
+- `browser_login` is the same flow in the SDKs, only when the document has it. An SDK lives inside another
+  application, so it gives a session instead of writing a file, and the session is the function that `token`
+  takes. In TypeScript it is imported apart, because a web page cannot use it. The Rust one is the code of
+  `login`, copied.
 - AWS signs each request (SigV4). The service comes from the address in the document, and the region from
   the address in use. What is sent is exactly what is signed, so the query is written again in the order of
-  the signature. The code is copied to an SDK only when its document asks for it.
+  the signature. A form is written whole before it is signed, so its files have to fit in memory. The
+  code is copied to an SDK only when its document asks for it.
 
 **app.** The program is a copy of this binary with the document at its end, so there is nothing to
 compile and no toolchain to install. The cost: about 10 MB, and it works only on the kind of system that

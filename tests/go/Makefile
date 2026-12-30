@@ -1,7 +1,7 @@
 # Writes the SDKs of the test documents and uses them as anybody would.
 ROOT := ../..
 OUT := $(ROOT)/target/go
-SDKS := $(addprefix $(OUT)/,shop evil bank files more)
+SDKS := $(addprefix $(OUT)/,shop evil bank files club more)
 DATA := $(ROOT)/crates/cli/tests/data
 BUILD := cargo run --quiet --locked -p abracadapi -- build --lang go
 STATICCHECK := go run honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -13,6 +13,7 @@ ci:
 	$(BUILD) $(DATA)/hostile.yaml --out $(OUT)/evil --package evil
 	$(BUILD) $(DATA)/bank.yaml --out $(OUT)/bank
 	$(BUILD) $(DATA)/files.yaml --out $(OUT)/files
+	$(BUILD) $(DATA)/club.yaml --names $(DATA)/club.names.yaml --out $(OUT)/club
 	$(BUILD) more.yaml --out $(OUT)/more
 	@# The linters look less at code that says it is generated, so here it does not say it.
 	perl -i -ne 'print if $$. > 2; close ARGV if eof' $(addsuffix /*.go,$(SDKS))

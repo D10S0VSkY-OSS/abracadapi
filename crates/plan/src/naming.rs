@@ -1,6 +1,6 @@
 //! Which group each operation belongs to and what its method is called.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use abracadapi_spec::{Operation, ReplyKind, fixed_parts as fixed, is_version, without_accents};
 
@@ -8,9 +8,14 @@ use crate::snake;
 
 /// The operations of one part of the API.
 pub struct Group<'a> {
-    /// In `snake_case`, and it may be a word that the language keeps for itself.
+    /// In `snake_case`, and it may be a word that the language keeps for itself. A group inside
+    /// another starts with the name of that one: `chat_completions`.
     pub name: String,
+    /// Its name inside that one: `completions`.
+    pub label: String,
+    /// None, when it is only there for the groups that it has.
     pub methods: Vec<Named<'a>>,
+    pub groups: Vec<Group<'a>>,
 }
 
 #[derive(Clone)]
@@ -29,20 +34,31 @@ pub fn groups(operations: &[Operation]) -> Vec<Group<'_>> {
         .filter(|operation| operation.method == "GET")
         .map(|operation| operation.path.as_str())
         .collect();
-    let mut places: HashMap<String, usize> = HashMap::new();
     for operation in operations {
-        let name = group(operation);
-        let at = *places.entry(name.clone()).or_insert_with(|| {
-            groups.push(Group { name: name.clone(), methods: Vec::new() });
-            groups.len() - 1
-        });
-        let method = method(operation, &name, readable.contains(operation.path.as_str()));
-        if let Some(group) = groups.get_mut(at) {
-            group.methods.push(Named { name: method, operation });
+        if let Some(group) = find(&mut groups, "", &path(operation)) {
+            let is_readable = readable.contains(operation.path.as_str());
+            let name = method(operation, &group.name, is_readable);
+            group.methods.push(Named { name, operation });
         }
     }
     groups.iter_mut().for_each(keep_the_chosen);
     groups
+}
+
+/// The group at the end of the path, which is made when it is new.
+fn find<'a, 'b>(
+    groups: &'b mut Vec<Group<'a>>,
+    above: &str,
+    path: &[String],
+) -> Option<&'b mut Group<'a>> {
+    let (label, rest) = path.split_first()?;
+    let at = groups.iter().position(|group| group.label == *label).unwrap_or_else(|| {
+        let name = if above.is_empty() { label.clone() } else { format!("{above}_{label}") };
+        groups.push(Group { name, label: label.clone(), methods: Vec::new(), groups: Vec::new() });
+        groups.len() - 1
+    });
+    let group = groups.get_mut(at)?;
+    if rest.is_empty() { Some(group) } else { find(&mut group.groups, &group.name, rest) }
 }
 
 /// A name that a person chose is not lost because another method, earlier in the document, has it.
@@ -55,11 +71,16 @@ fn keep_the_chosen(group: &mut Group) {
             one.name.push_str("_2");
         }
     }
+    group.groups.iter_mut().for_each(keep_the_chosen);
 }
 
-fn group(operation: &Operation) -> String {
-    let chosen = operation.name.as_ref().map(|name| name.group.as_str());
-    snake(&without_accents(chosen.unwrap_or(operation.area())))
+/// The groups that the operation is in, from the outside.
+fn path(operation: &Operation) -> Vec<String> {
+    let clean = |name: &str| snake(&without_accents(name));
+    match &operation.name {
+        Some(name) => name.groups.iter().map(|name| clean(name)).collect(),
+        None => vec![clean(operation.area())],
+    }
 }
 
 fn method(operation: &Operation, group: &str, is_readable: bool) -> String {

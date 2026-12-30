@@ -8,10 +8,10 @@ use serde_json::Value;
 
 use crate::{Api, without_accents, yaml};
 
-/// Where a method goes: its group and its own name.
+/// Where a method goes: its group, after those that it is in, and its own name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Name {
-    pub group: String,
+    pub groups: Vec<String>,
     pub method: String,
 }
 
@@ -33,7 +33,7 @@ impl Api {
         };
         let mut found = Found::default();
         for (name, resource) in resources {
-            found.read(name, resource);
+            found.read(&[name], resource);
         }
         for operation in &mut self.operations {
             operation.name = found.names.remove(&operation.key());
@@ -55,22 +55,23 @@ struct Found {
 }
 
 impl Found {
-    fn read(&mut self, group: &str, resource: &Value) {
+    fn read(&mut self, groups: &[&str], resource: &Value) {
         let inside = |key| resource.get(key).and_then(Value::as_object).into_iter().flatten();
         for (name, method) in inside("methods") {
-            self.add(group, name, method);
+            self.add(groups, name, method);
         }
-        // The SDKs have one level of groups: `chat.completions` is `chat_completions`.
         for (name, resource) in inside("subresources") {
-            self.read(&format!("{group}_{name}"), resource);
+            self.read(&[groups, &[name]].concat(), resource);
         }
     }
 
-    fn add(&mut self, group: &str, method: &str, value: &Value) {
+    fn add(&mut self, groups: &[&str], method: &str, value: &Value) {
         let endpoint = value.as_str().or_else(|| value.get("endpoint")?.as_str());
         let place = endpoint.and_then(|text| text.trim().split_once(char::is_whitespace));
-        let mut warn =
-            |why| self.warnings.push(format!("the name {group}.{method} was left out: {why}"));
+        let mut warn = |why| {
+            let group = groups.join(".");
+            self.warnings.push(format!("the name {group}.{method} was left out: {why}"));
+        };
         let Some((verb, path)) = place else {
             return warn("it does not say its operation, as in `get /items`");
         };
@@ -79,10 +80,13 @@ impl Found {
             !text.starts_with('$')
                 && without_accents(text).contains(|c: char| c.is_ascii_alphabetic())
         };
-        if !is_name(group) || !is_name(method) {
+        if !groups.iter().chain([&method]).all(|name| is_name(name)) {
             return warn("the SDKs cannot have it");
         }
-        let name = Name { group: group.to_owned(), method: method.to_owned() };
+        let name = Name {
+            groups: groups.iter().map(|&name| name.to_owned()).collect(),
+            method: method.to_owned(),
+        };
         let key = key(verb, path.trim());
         if self.names.contains_key(&key) {
             return warn("its operation already has a name");

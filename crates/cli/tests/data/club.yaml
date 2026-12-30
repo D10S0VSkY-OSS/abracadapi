@@ -1,0 +1,47 @@
+# An API where a person logs in with a browser. `club.names.yaml` puts groups inside groups.
+openapi: 3.1.0
+info: { title: Club, version: "1.0" }
+servers: [{ url: "https://club.test/api" }]
+security: [{ login: [] }]
+components:
+  securitySchemes:
+    login:
+      type: oauth2
+      flows:
+        authorizationCode: { authorizationUrl: "/authorize?theme=dark", tokenUrl: /token, scopes: { read: Read } }
+  schemas:
+    Message: { type: object, required: [text], properties: { text: { type: string } } }
+paths:
+  /chat:
+    get:
+      operationId: ping
+      tags: [chat]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: string } } } } }
+  /chat/completions:
+    get:
+      operationId: listCompletions
+      tags: [chat]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Message" } } } } }
+    post:
+      operationId: createCompletion
+      tags: [chat]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } } }
+  /people/{id}/roles:
+    get:
+      operationId: listRoles
+      tags: [people]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+  /people/{id}:
+    get:
+      operationId: getRoles
+      tags: [people]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: string } } } } }
+  /news:
+    get:
+      operationId: listNews
+      tags: [news]
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: string } } } } }

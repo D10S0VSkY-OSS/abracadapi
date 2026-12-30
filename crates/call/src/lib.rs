@@ -12,6 +12,10 @@ mod aws {
         include!("aws_tests.rs");
     }
 }
+/// The login that the Rust SDK has.
+mod flow {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../rust/runtime/flow.rs"));
+}
 mod http;
 mod login;
 mod oauth;
@@ -20,6 +24,7 @@ mod session;
 
 pub use arguments::{Arguments, BODY};
 pub use download::download;
+pub use flow::open;
 pub use http::{Answer, Settings, Target};
 pub use login::{Asking, login};
 pub use oauth::Grant;

@@ -142,7 +142,7 @@ resources:
         .collect();
     assert!(code.contains("def find_all(") && code.contains("def read("), "{code}");
     let client = fs::read_to_string(sdk.join("client.py")).unwrap();
-    assert!(client.contains("products") && client.contains("products_one"), "{client}");
+    assert!(client.contains("products") && code.contains("def one("), "{client}");
 }
 
 #[test]

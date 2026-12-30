@@ -21,7 +21,7 @@ address in the current folder, because `update` compares with it.
 | To give the API to an agent as tools | `uvx abracadapi connect DOCUMENT --to claude` (or `codex`) |
 | Those tools for other machines | `uvx abracadapi mcp DOCUMENT --name shop --http 0.0.0.0:8000`, with a token in `SHOP_SERVER_TOKEN` |
 | To give it as a skill, with `curl` | `uvx abracadapi skill DOCUMENT --out .agents/skills/shop` |
-| To log in with a browser | `uvx abracadapi login DOCUMENT --name shop`: a person has to say yes in the page |
+| To log in with a browser | `uvx abracadapi login DOCUMENT --name shop`: a person has to say yes in the page. In an SDK, `browser_login` |
 | To know what a new version breaks | `uvx abracadapi --json diff OLD NEW` |
 | To bring everything up to date | `uvx abracadapi --json update --from NEW` |
 | To publish the SDK by itself | add `--publish github --license MIT` to `build` |

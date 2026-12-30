@@ -116,6 +116,32 @@ fn a_person_logs_in_and_the_token_is_renewed() {
 }
 
 #[test]
+fn the_places_may_be_in_another_document() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = folder.path();
+    let found = json!({ "authorization_endpoint": "/yes", "token_endpoint": "/token" });
+    let (url, requests) = shop(vec![Reply::ok(&found.to_string()), token("one", 3600)]);
+    let scheme = json!({ "type": "openIdConnect", "openIdConnectUrl": "/known" });
+    let document = json!({
+        "openapi": "3.1.0", "info": { "title": "Club", "version": "1" },
+        "servers": [{ "url": url }], "components": { "securitySchemes": { "id": scheme } },
+        "paths": { "/people": { "get": {} } },
+    });
+    fs::write(home.join("club.json"), document.to_string()).unwrap();
+    let words = ["login", "club.json", "--name=club", "--no-browser"];
+    let mut child = program(home, &words).spawn().unwrap();
+    let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
+    let page = lines.find_map(|line| line.ok().filter(|line| line.starts_with("http"))).unwrap();
+    assert!(page.starts_with(&format!("{url}/yes?")), "{page}");
+    assert_eq!(value(&page, "scope"), "openid");
+    let (_, port) = value(&page, "redirect_uri").rsplit_once("%3A").unwrap();
+    let good = format!("/callback?code=yes&state={}", value(&page, "state"));
+    visit(port.trim_end_matches("%2Fcallback"), &good).unwrap();
+    assert!(child.wait().unwrap().success());
+    assert!(requests.recv().unwrap().starts_with("GET /known"));
+}
+
+#[test]
 fn a_login_is_not_done_in_the_clear() {
     let folder = tempfile::tempdir().unwrap();
     document(folder.path(), "http://api.test").unwrap();

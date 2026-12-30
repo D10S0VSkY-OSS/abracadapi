@@ -5,7 +5,7 @@ use abracadapi_spec::{Api, Auth, summary};
 
 use crate::{
     docs::{code, comment, docs},
-    layout, names,
+    layout, login, names,
     resource::Resource,
     text::string,
 };
@@ -56,14 +56,22 @@ impl<'a> Client<'a> {
         let help =
             [self.title.clone(), summary(&self.api.description, 300), self.credentials_help()];
         let oauth = if self.api.oauth.is_some() { ", from_env" } else { "" };
-        let groups: String = self.resources.iter().map(write_group).collect();
+        let base = self.base_url.unwrap_or_default();
+        let login = self.api.login.as_ref().map(|how| login::write(how, &self.package, base));
+        let browser = if login.is_some() { "    browser::{BrowserLogin, Places},\n" } else { "" };
+        let login = login.unwrap_or_default();
+        let groups: String = self
+            .resources
+            .iter()
+            .map(|one| format!("\n{}", one.function("resources", "'_", "&self.http")))
+            .collect();
         format!(
-            "//! The client.\n\nuse std::time::Duration;\n\nuse crate::{{\n    Result,\n    \
+            "//! The client.\n\nuse std::time::Duration;\n\nuse crate::{{\n    Result,\n{browser}    \
              http::{{BoxError, Http, Place, Settings{oauth}}},\n    resources,\n}};\n\n\
              {}#[derive(Clone, Debug)]\npub struct {class} {{\n    http: Http,\n}}\n\n\
              /// The options of a client. Those that are not given have a default.\n\
              pub struct {class}Builder {{\n    settings: Settings,\n}}\n\n\
-             impl {class} {{\n{}{groups}{HTTP}}}\n\nimpl {class}Builder {{\n{}{}}}\n",
+             impl {class} {{\n{}{groups}{HTTP}{login}}}\n\nimpl {class}Builder {{\n{}{}}}\n",
             docs(&help, 0),
             self.write_builder(),
             self.write_options(),
@@ -152,6 +160,13 @@ impl<'a> Client<'a> {
         // `cargo doc` goes down through the types, and some APIs have long circles.
         let limit = if is_recursive { "#![recursion_limit = \"256\"]\n" } else { "" };
         let aws = if self.is_signed() { "mod aws;\n" } else { "" };
+        let (browser, flow, types) = match self.api.login {
+            Some(_) => {
+                let types = "pub use browser::{BrowserLogin, BrowserSession};\n";
+                ("mod browser;\n", "mod flow;\n", types)
+            }
+            None => ("", "", ""),
+        };
         let about = [
             format!("Rust client for {}.", self.title.trim_end_matches('.')),
             format!(
@@ -160,25 +175,15 @@ impl<'a> Client<'a> {
             ),
         ];
         format!(
-            "{}\n#![forbid(unsafe_code)]\n{limit}\n{aws}mod client;\npub mod http;\npub mod models;\npub mod params;\n\
-             pub mod resources;\n\n{}\
-             pub use http::{{ApiError, Error, Events, File, Form, Page, Result, with_response}};\npub use reqwest;\n",
+            "{}\n#![forbid(unsafe_code)]\n{limit}\n{aws}{browser}mod client;\n{flow}pub mod http;\npub mod models;\npub mod params;\n\
+             pub mod resources;\n\n\
+             pub use self::http::{{ApiError, Error, Events, File, Form, Page, Result, with_response}};\n\
+             {types}{}\
+             pub use reqwest;\n",
             comment(&about, "//!"),
             layout::export("client", class, &format!("{class}Builder"))
         )
     }
-}
-
-fn write_group(resource: &Resource) -> String {
-    let Resource { name, class, .. } = resource;
-    let head = layout::signature(
-        4,
-        &format!("pub fn {name}"),
-        &["&self".to_owned()],
-        &format!(" -> resources::{class}<'_> {{"),
-    );
-    let body = layout::literal(8, &format!("resources::{class}"), &["http: &self.http".to_owned()]);
-    format!("\n{head}{body}    }}\n")
 }
 
 fn option(about: &str, name: &str, ty: &str, code: &str) -> String {

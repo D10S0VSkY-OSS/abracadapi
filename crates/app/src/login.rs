@@ -1,9 +1,6 @@
 //! `login` and `logout`: the same in a generated program and in `abracadapi`.
 
-use std::{
-    env,
-    process::{Command, Stdio},
-};
+use std::env;
 
 use abracadapi_call::{Asking, Session};
 use abracadapi_plan::variable;
@@ -64,7 +61,8 @@ pub fn login(api: &Api, name: &str, base_url: &str, options: &Options) -> Result
     let session = abracadapi_call::login(how, &asking, |page| {
         eprintln!("Say yes in this page:\n\n{page}\n");
         if !options.no_browser {
-            open(page.as_str());
+            // Without a browser, the person has it on the screen.
+            let _ = abracadapi_call::open(page);
         }
     })?;
     Ok(format!("Ready. The login is in {}", session.file().display()))
@@ -73,19 +71,4 @@ pub fn login(api: &Api, name: &str, base_url: &str, options: &Options) -> Result
 pub fn logout(name: &str) -> Result<String> {
     let was_there = Session::remove(name)?;
     Ok(if was_there { "The login is forgotten" } else { "There was no login" }.to_owned())
-}
-
-/// The address is a parsed one, so it starts with `http`. Without a browser, the person has it on
-/// the screen.
-fn open(page: &str) {
-    let mut command = match env::consts::OS {
-        "macos" => Command::new("open"),
-        "windows" => Command::new("rundll32"),
-        _ => Command::new("xdg-open"),
-    };
-    if cfg!(windows) {
-        command.arg("url.dll,FileProtocolHandler");
-    }
-    let quiet = command.arg(page).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let _ = quiet.spawn();
 }

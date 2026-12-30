@@ -33,24 +33,21 @@ impl Client<'_> {
         for service in self.services {
             table.row("", vec![service.field.clone(), format!("*{}", service.name)]);
         }
-        let services: String = self
-            .services
-            .iter()
-            .map(|one| format!("\tclient.{} = &{}{{api}}\n", one.field, one.name))
-            .collect();
+        let services: String = self.services.iter().map(|one| one.start("client")).collect();
         format!(
             "{}package {}\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\n\
              // Client has the operations of the API, by group.\ntype Client struct {{\n{}}}\n\n\
              {}func New(options ...Option) (*Client, error) {{\n{}\
              \tfor _, option := range options {{\n\t\toption(&s)\n\t}}\n\
              \tapi, err := connect(s)\n\tif err != nil {{\n\t\treturn nil, err\n\t}}\n\
-             \tclient := &Client{{}}\n{services}\treturn client, nil\n}}\n{}",
+             \tclient := &Client{{}}\n{services}\treturn client, nil\n}}\n{}{}",
             comment(&about, ""),
             self.package,
             table.finish(),
             comment(&[self.credentials_help()], ""),
             self.settings(),
-            self.options(types)
+            self.options(types),
+            self.login()
         )
     }
 
@@ -82,6 +79,19 @@ impl Client<'_> {
             ));
         }
         out
+    }
+
+    /// What the login of a person with a browser has to know.
+    fn login(&self) -> String {
+        let Some(how) = &self.api.login else { return String::new() };
+        let [authorization, token, discovery] = how.places().map(string);
+        let [id, secret] = self.grant_variables().map(|name| string(&name));
+        let base = string(self.api.base_url.as_deref().unwrap_or_default());
+        format!(
+            "\nvar knownPlaces = browserPlaces{{\n\tbase:          {base},\n\
+             \tauthorization: {authorization},\n\ttoken:         {token},\n\
+             \tdiscovery:     {discovery},\n\tid:            {id},\n\tsecret:        {secret},\n}}\n"
+        )
     }
 
     pub fn grant_variables(&self) -> [String; 2] {

@@ -11,6 +11,7 @@ use program::{run, write};
 use support::{Reply, SHOP, shop};
 
 const BANK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/bank.yaml");
+const FILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/files.yaml");
 
 #[test]
 fn a_command_sends_its_options_and_the_credential() {
@@ -79,6 +80,23 @@ fn a_file_is_uploaded_with_its_name() {
     assert!(is_ok, "{errors}");
     let request = requests.recv().unwrap();
     assert!(request.starts_with("POST /items/7/photo "), "{request}");
+    assert!(request.contains("filename=\"cat.png\"") && request.contains("meow"), "{request}");
+}
+
+/// AWS wants the hash of the whole body.
+#[test]
+fn a_file_for_aws_is_signed() {
+    let folder = tempfile::tempdir().unwrap();
+    let program = write(FILES, &folder, "files", &["--allow-write"]);
+    let (url, requests) = shop(vec![Reply::ok("")]);
+    let file = folder.path().join("cat.png");
+    std::fs::write(&file, "meow").unwrap();
+    let photo = format!("@{}", file.display());
+    let words = ["photos", "send", "box", "--file", &photo, "--base-url", &url];
+    let (is_ok, _, errors) = run(&program, &words, &[("FILES_TOKEN", "me:key")]);
+    assert!(is_ok, "{errors}");
+    let request = requests.recv().unwrap();
+    assert!(request.contains("AWS4-HMAC-SHA256 Credential=me/"), "{request}");
     assert!(request.contains("filename=\"cat.png\"") && request.contains("meow"), "{request}");
 }
 

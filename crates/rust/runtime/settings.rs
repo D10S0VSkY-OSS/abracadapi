@@ -13,8 +13,15 @@ pub(super) type TokenSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<String, BoxError>> + Send>> + Send + Sync>;
 
 /// Signs a request for a service of AWS.
-pub type Signer =
-    fn(&mut Request, &str, Option<&str>, SystemTime) -> std::result::Result<(), &'static str>;
+pub type Signer = for<'a> fn(
+    &'a mut Request,
+    &'a str,
+    Option<&'a str>,
+    SystemTime,
+) -> Pin<Box<dyn Future<Output = Signed> + Send + 'a>>;
+
+/// Whether a request could be signed, or why not.
+pub type Signed = std::result::Result<(), &'static str>;
 
 /// Where a credential goes, with the name that it has there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

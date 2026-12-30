@@ -1,7 +1,7 @@
 # The SDKs of the test documents, and a crate that uses them as anybody would. It is
 # copied to `target/rust`, next to them.
 [workspace]
-members = ["bank", "evil", "files", "shop", "zoo"]
+members = ["bank", "club", "evil", "files", "shop", "zoo"]
 resolver = "3"
 
 [package]
@@ -19,6 +19,7 @@ tokio = { version = "1", features = ["macros", "net", "io-util", "rt-multi-threa
 
 [dev-dependencies]
 bank = { path = "bank" }
+club = { path = "club" }
 evil = { path = "evil" }
 files = { path = "files" }
 shop = { path = "shop" }

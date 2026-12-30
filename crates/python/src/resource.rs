@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use abracadapi_plan::{Named, Place, pascal};
+use abracadapi_plan::{Group, Named, Place, Scope, pascal};
 use abracadapi_spec::{BodyKind, Location};
 
 use crate::{
     classes::{Classes, Side},
-    imports::imports,
+    imports::{import, imports},
     method::{Argument, Method, Reply, Sources, style_name},
     names,
     text::{escape, string},
@@ -17,26 +17,75 @@ use crate::{
 pub struct Resource {
     pub attribute: String,
     pub class: String,
+    /// Its module.
+    pub file: String,
     /// The first operation that only reads, as an example for the README.
     pub example: Option<String>,
 }
 
-pub struct Written {
-    pub text: String,
-    pub resource: Resource,
+impl Resource {
+    /// The import of its classes, from the package at `place`.
+    pub fn import(&self, indent: usize, place: &str) -> String {
+        let mut names = [format!("Async{}", self.class), self.class.clone()];
+        names.sort_by_key(|name| name.to_lowercase());
+        import(indent, &format!("{place}.{}", self.file), &names)
+    }
+
+    /// The attribute of who has the group.
+    pub fn property(&self, prefix: &str, place: &str, client: &str) -> String {
+        let class = format!("{prefix}{}", self.class);
+        let module = format!("{place}.{}", self.file);
+        format!(
+            "\n    @cached_property\n    def {}(self) -> {class}:\n{}\n        return {class}({client})\n",
+            self.attribute,
+            import(8, &module, std::slice::from_ref(&class))
+        )
+    }
 }
 
-pub fn write<'a>(
+/// Writes the groups, with what they have in common.
+pub struct Writer<'a> {
+    pub models: Classes<'a>,
+    pub params: Classes<'a>,
+    /// The modules that are taken.
+    pub names: Scope,
+    /// Each module and its text.
+    pub files: Vec<(String, String)>,
+}
+
+impl<'a> Writer<'a> {
+    /// The group and those inside it.
+    pub fn write(&mut self, attribute: String, group: Group<'a>) -> Resource {
+        let file = self.names.unique(&group.name);
+        let mut used = BTreeSet::new();
+        let mut sources =
+            Sources { models: &mut self.models, params: &mut self.params, imports: &mut used };
+        let mut scope = names::of_group();
+        let new =
+            |named: Named<'a>| Method::new(scope.unique(&named.name), named, &file, &mut sources);
+        let methods: Vec<Method> = group.methods.into_iter().map(new).collect();
+        let inside = |one: Group<'a>| self.write(scope.unique(&one.label), one);
+        let groups: Vec<Resource> = group.groups.into_iter().map(inside).collect();
+        let (class, text) = write(&file, &methods, &groups, used);
+        self.files.push((file.clone(), text));
+        let example = methods.iter().find(|method| {
+            method.operation.is_read_only()
+                && !method.arguments.iter().any(|argument| argument.required)
+        });
+        let example = example.map(|method| format!("{}()", method.name));
+        let example = example.or_else(|| groups.iter().find_map(|one| one.example.clone()));
+        let example = example.map(|call| format!("{attribute}.{call}"));
+        Resource { attribute, class, file, example }
+    }
+}
+
+/// The name of the class and the text of the module.
+fn write(
     group: &str,
-    operations: Vec<Named<'a>>,
-    models: &mut Classes<'a>,
-    params: &mut Classes<'a>,
-) -> Written {
-    let mut used = BTreeSet::new();
-    let mut sources = Sources { models, params, imports: &mut used };
-    let mut scope = names::of_group();
-    let new = |named: Named<'a>| Method::new(scope.unique(&named.name), named, group, &mut sources);
-    let methods: Vec<Method> = operations.into_iter().map(new).collect();
+    methods: &[Method],
+    groups: &[Resource],
+    mut used: BTreeSet<&'static str>,
+) -> (String, String) {
     // The suffix keeps it apart from the client: an API called Items may have `items`.
     let class = format!("{}Resource", pascal(group));
     let mut classes = String::new();
@@ -48,7 +97,11 @@ pub fn write<'a>(
             "\n\nclass {prefix}{class}:\n    def __init__(self, client: {client}) -> None:\n        \
              self._client = client\n"
         ));
-        for method in &methods {
+        // First, so that no method hides what they use.
+        for one in groups {
+            classes.push_str(&one.property(prefix, "", "self._client"));
+        }
+        for method in methods {
             classes.push_str(&write_method(method, is_async, &method.docstring()));
             code.push_str(&write_method(method, is_async, ""));
         }
@@ -56,16 +109,15 @@ pub fn write<'a>(
     if methods.iter().any(|method| matches!(method.reply, Reply::Events(_))) {
         used.extend(["AsyncIterator", "Iterator"]);
     }
+    used.extend((!groups.is_empty()).then_some("cached_property"));
+    let mut groups: Vec<String> = groups.iter().map(|one| one.import(4, "")).collect();
+    groups.sort();
+    let groups = groups.concat();
     let text = format!(
-        "\"\"\"The operations of ``{group}``.\"\"\"\n\nfrom __future__ import annotations\n\n{}{classes}",
+        "\"\"\"The operations of ``{group}``.\"\"\"\n\nfrom __future__ import annotations\n\n{}{groups}{classes}",
         head(&code, &used)
     );
-    let example = methods.iter().find(|method| {
-        method.operation.is_read_only()
-            && !method.arguments.iter().any(|argument| argument.required)
-    });
-    let example = example.map(|method| method.name.clone());
-    Written { text, resource: Resource { attribute: group.to_owned(), class, example } }
+    (class, text)
 }
 
 fn head(classes: &str, used: &BTreeSet<&'static str>) -> String {
@@ -107,10 +159,13 @@ fn head(classes: &str, used: &BTreeSet<&'static str>) -> String {
     };
     // No argument starts with an underscore, so `_v` is never one of them.
     let helpers = if classes.contains("_v.") { "from .. import _values as _v\n" } else { "" };
+    let call = if classes.is_empty() { "" } else { "from .._base import Call\n" };
+    let own = format!("{helpers}{call}{values}");
+    let own = if own.is_empty() { own } else { format!("\n{own}") };
     let mut standard = used.clone();
     standard.insert("TYPE_CHECKING");
     format!(
-        "{}\n{helpers}from .._base import Call\n{values}\nif TYPE_CHECKING:\n{types}    from .._async import AsyncBase\n{pages}    from .._sync import SyncBase\n",
+        "{}{own}\nif TYPE_CHECKING:\n{types}    from .._async import AsyncBase\n{pages}    from .._sync import SyncBase\n",
         imports(&standard, Side::Input).replace("\nfrom ._values import Upload\n", "")
     )
 }
