@@ -255,6 +255,13 @@ The tools are in `/mcp`, and `/health` says whether it is alive. Without a token
 machine, because whoever reaches it acts with your credential. No web page can call it. It keeps no
 sessions, so there can be several copies behind a load balancer. Put a proxy with TLS in front of it.
 
+### On Glama
+
+[![abracadapi MCP server](https://glama.ai/mcp/servers/D10S0VSkY-OSS/abracadapi/badges/score.svg)](https://glama.ai/mcp/servers/D10S0VSkY-OSS/abracadapi)
+
+Its [page on Glama](https://glama.ai/mcp/servers/D10S0VSkY-OSS/abracadapi) shows the tools of the server and its
+score, and the [MCP Inspector](https://glama.ai/mcp/inspector) tries a server before you install it.
+
 ## Skill
 
 A folder with `SKILL.md` and references, in the [Agent Skills](https://agentskills.io) format. The
