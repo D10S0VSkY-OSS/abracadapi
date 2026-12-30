@@ -28,8 +28,9 @@ uvx abracadapi --help          # nothing to install, with uv
 uv tool install abracadapi     # to have the command `abracadapi`; also `pip install abracadapi`
 ```
 
-It is a single binary for Linux, macOS and Windows. To compile it yourself, with
-[Rust](https://rustup.rs): `uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi`.
+It is a single binary for Linux, Windows and Macs with Intel. On Macs with Apple Silicon, 0.1.0 has no
+ready-made package yet: the same commands compile it, and need [Rust](https://rustup.rs). To compile the
+latest code, with [Rust](https://rustup.rs): `uv tool install git+https://github.com/D10S0VSkY-OSS/abracadapi`.
 
 ## What it does
 
