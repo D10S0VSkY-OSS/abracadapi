@@ -26,6 +26,9 @@ pub struct Args {
     /// The version of the package [default: the one of the document]
     #[arg(long)]
     package_version: Option<String>,
+    /// A file with the names of groups and methods, such as a `stainless.yml`
+    #[arg(long, value_name = "FILE")]
+    names: Option<PathBuf>,
     #[command(flatten)]
     publish: publish::Options,
 }
@@ -40,6 +43,7 @@ pub enum Language {
 
 pub fn run(args: &Args) -> Result<Outcome> {
     let (document, mut api) = source::local(&args.document)?;
+    source::rename(&mut api, args.names.as_deref())?;
     let old = output::old_files(&args.out)?;
     let home = args.publish.home(&args.out)?;
     let license = args.publish.license.as_deref();
@@ -88,6 +92,7 @@ pub fn run(args: &Args) -> Result<Outcome> {
         .with("--lang", Some(language))
         .with("--package", Some(&package))
         .with("--package-version", args.package_version.as_deref())
+        .with_file("--names", args.names.as_deref(), &args.out)
         .with("--license", license)
         .with("--publish", home.as_ref().map(|_| "github"))
         .with("--repository", home.as_ref().map(|home| home.repository.as_str()));

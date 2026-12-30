@@ -136,6 +136,23 @@ let mut page = client.issues().list_for_repo("owner", "repo", Default::default()
 while let Some(issue) = page.next().await { println!("{}", issue?.title); }
 ```
 
+**Your own names.** Groups come from the tags and methods from `operationId`. To choose others, or to keep
+those of an SDK made with Stainless, pass a file. A `stainless.yml` serves as it is:
+
+```bash
+abracadapi build openapi.json --names stainless.yml --out sdk/python
+```
+
+```yaml
+resources:
+  customers:
+    methods:
+      find: get /v1/customers/{id}      # client.customers.find(...)
+```
+
+Only `resources`, with its `methods` and `subresources`, is read. What is not in the file keeps its
+automatic name, and `update` remembers the file.
+
 ## Command line program
 
 ```bash
@@ -174,7 +191,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: D10S0VSkY-OSS/abracadapi@v0.1.2
+      - uses: D10S0VSkY-OSS/abracadapi@v0.2.0
         with: { document-url: "https://api.example.com/openapi.json" }
 ```
 
@@ -315,7 +332,7 @@ Measured on a laptop, from start to end of the command:
 
 ## Not yet
 
-- Settings to rename methods.
+- Groups inside groups: `chat.completions` of a `stainless.yml` is `chat_completions`.
 - Signing a multipart body for AWS from Rust, the program or the MCP server.
 - A login with a browser from the SDKs, or for who connects to the MCP server over HTTP.
 

@@ -59,6 +59,21 @@ pub fn read(path: &Path) -> Result<Api> {
     warned(load(path)?.1)
 }
 
+/// Gives the methods the names of a file, and says which ones it could not use.
+pub fn rename(api: &mut Api, names: Option<&Path>) -> Result<()> {
+    let warnings = rename_quietly(api, names)?;
+    warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));
+    Ok(())
+}
+
+/// The same for the second time that a file is used.
+pub fn rename_quietly(api: &mut Api, names: Option<&Path>) -> Result<Vec<String>> {
+    let Some(path) = names else { return Ok(Vec::new()) };
+    let text = fs::read_to_string(path);
+    let text = text.with_context(|| format!("cannot read {}", path.display()))?;
+    api.rename(&text).with_context(|| format!("cannot use {}", path.display()))
+}
+
 fn warned(document: Document) -> Result<Api> {
     let api = Api::new(document)?;
     api.warnings.iter().for_each(|warning| eprintln!("warning: {warning}"));

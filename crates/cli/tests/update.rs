@@ -102,3 +102,45 @@ fn diff_reads_the_old_document_from_git() {
     let said = text(&diff.wait_with_output().unwrap());
     assert!(said.contains("`items.fetch` is now called `items.get`"), "{said}");
 }
+
+/// A `stainless.yml` serves as it is, and the names stay when the document changes.
+#[test]
+fn a_person_chooses_the_names() {
+    let folder = tempfile::tempdir().unwrap();
+    let here = folder.path();
+    let document = fs::read_to_string(SHOP).unwrap();
+    fs::write(here.join("shop.yaml"), &document).unwrap();
+    fs::write(here.join("new.yaml"), document.replace("created_at", "made_at")).unwrap();
+    let names = "organization: { name: shop }
+resources:
+  $shared: { models: { kind: Kind } }
+  products:
+    methods:
+      findAll: { endpoint: get /items, paginated: false }
+      gone: get /nowhere
+      hook: { type: webhook_unwrap }
+    subresources:
+      one: { methods: { read: 'get /items/{another_name}' } }
+";
+    fs::write(here.join("names.yml"), names).unwrap();
+    let words = ["build", "shop.yaml", "--names", "names.yml", "--package", "store", "--out"];
+    let output = tool(here, &[&words[..], &["sdk/python"]].concat()).unwrap();
+    let said = text(&output);
+    assert!(output.status.success(), "{said}");
+    assert!(said.contains("GET /nowhere has a name and is not in the document"), "{said}");
+    assert!(said.contains("products.hook was left out"), "{said}");
+
+    let changed = ["diff", "shop.yaml", "new.yaml", "--names", "names.yml"];
+    assert!(tool(here, &changed).unwrap().status.success());
+    // From another folder, because the place of the file is relative to the SDK.
+    let output = tool(&here.join("sdk"), &["update", "--from", "../new.yaml"]).unwrap();
+    assert!(output.status.success(), "{}", text(&output));
+    let sdk = here.join("sdk/python/store");
+    let code: String = fs::read_dir(sdk.join("resources"))
+        .unwrap()
+        .map(|file| fs::read_to_string(file.unwrap().path()).unwrap())
+        .collect();
+    assert!(code.contains("def find_all(") && code.contains("def read("), "{code}");
+    let client = fs::read_to_string(sdk.join("client.py")).unwrap();
+    assert!(client.contains("products") && client.contains("products_one"), "{client}");
+}

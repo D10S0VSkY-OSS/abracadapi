@@ -13,11 +13,17 @@ pub struct Args {
     old: PathBuf,
     /// The document now
     new: PathBuf,
+    /// The names that the SDKs were written with
+    #[arg(long, value_name = "FILE")]
+    names: Option<PathBuf>,
 }
 
 pub fn run(args: &Args) -> Result<Outcome> {
-    let old = Api::new(source::load(&args.old)?.1)?;
-    let new = source::read(&args.new)?;
+    let mut old = Api::new(source::load(&args.old)?.1)?;
+    let mut new = source::read(&args.new)?;
+    let names = args.names.as_deref();
+    source::rename(&mut new, names)?;
+    source::rename_quietly(&mut old, names)?;
     Ok(outcome(&compare(&old, &new), &old, &new))
 }
 

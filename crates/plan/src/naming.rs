@@ -41,14 +41,31 @@ pub fn groups(operations: &[Operation]) -> Vec<Group<'_>> {
             group.methods.push(Named { name: method, operation });
         }
     }
+    groups.iter_mut().for_each(keep_the_chosen);
     groups
 }
 
+/// A name that a person chose is not lost because another method, earlier in the document, has it.
+fn keep_the_chosen(group: &mut Group) {
+    let is_chosen = |one: &&Named| one.operation.name.is_some();
+    let chosen: HashSet<String> =
+        group.methods.iter().filter(is_chosen).map(|one| one.name.clone()).collect();
+    for one in group.methods.iter_mut().filter(|one| one.operation.name.is_none()) {
+        if chosen.contains(&one.name) {
+            one.name.push_str("_2");
+        }
+    }
+}
+
 fn group(operation: &Operation) -> String {
-    snake(&without_accents(operation.area()))
+    let chosen = operation.name.as_ref().map(|name| name.group.as_str());
+    snake(&without_accents(chosen.unwrap_or(operation.area())))
 }
 
 fn method(operation: &Operation, group: &str, is_readable: bool) -> String {
+    if let Some(name) = &operation.name {
+        return snake(&name.method);
+    }
     if is_made_from_path(operation) {
         return from_path(operation, group, is_readable);
     }
